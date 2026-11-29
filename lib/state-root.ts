@@ -3,10 +3,17 @@
  * bin/gstack-state-root.sh; test/state-root-parity.test.ts keeps them equal).
  * Add a caller: `join(resolveStateRoot(), 'analytics')` instead of joining
  * homedir() with '.gstack'; read a config key with `readConfigKey('telemetry')`.
- * Chain: GSTACK_STATE_ROOT → GSTACK_HOME → GSTACK_STATE_DIR → CLAUDE_PLUGIN_DATA
- * (only when CLAUDE_PLUGIN_ROOT contains "gstack") → $HOME/.gstack → .gstack.
+ * Chain: GSTACK_STATE_ROOT → GSTACK_HOME → GSTACK_STATE_DIR → NORC_PACKS_DIR
+ * (a NORC run: <its parent>/.gstack-state) → CLAUDE_PLUGIN_DATA (only when
+ * CLAUDE_PLUGIN_ROOT contains "gstack") → $HOME/.gstack → .gstack.
  * Enforced by test/state-root-ratchet.test.ts. Replaces the hand-rolled chains
  * formerly in browse/src/config.ts and lib/cso/state.ts. Docs: docs/state-root.md.
+ *
+ * The NORC_PACKS_DIR slot is the NORC copy's (CHANGES.md section 5). NORC's
+ * runner exports NORC_PACKS_DIR=<run folder>/.norc-packs, an absolute path, and
+ * delivers this copy read-only under it. With no explicit variable set, state
+ * then lives in <run folder>/.gstack-state: the run's own folder, never the
+ * read-only copy and never the person's ~/.gstack.
  */
 import * as fs from 'node:fs';
 
@@ -18,11 +25,25 @@ function userHome(env: StateRootEnv, platform: NodeJS.Platform): string {
   return env.HOME || (platform === 'win32' ? env.USERPROFILE || '' : '');
 }
 
+/**
+ * A NORC run's root: <parent of NORC_PACKS_DIR>/.gstack-state, i.e.
+ * `${NORC_PACKS_DIR%/*}/.gstack-state` for the absolute path the runner
+ * exports. Trailing slashes are dropped first, so the root never lands inside
+ * the packs folder itself.
+ */
+function norcRunStateRoot(packsDir: string): string {
+  let dir = packsDir;
+  while (dir.length > 1 && dir.endsWith('/')) dir = dir.slice(0, -1);
+  const cut = dir.lastIndexOf('/');
+  return cut === -1 ? '.gstack-state' : `${dir.slice(0, cut)}/.gstack-state`;
+}
+
 /** The raw chain value. Pure: never prints, never touches the filesystem. */
 export function resolveStateRoot(env: StateRootEnv = process.env, platform: NodeJS.Platform = process.platform): string {
   for (const name of STATE_ROOT_VARS) {
     if (env[name]) return env[name] as string;
   }
+  if (env.NORC_PACKS_DIR) return norcRunStateRoot(env.NORC_PACKS_DIR);
   if (env.CLAUDE_PLUGIN_DATA && (env.CLAUDE_PLUGIN_ROOT || '').toLowerCase().includes('gstack')) return env.CLAUDE_PLUGIN_DATA;
   const home = userHome(env, platform);
   return home ? `${home}/.gstack` : '.gstack';

@@ -103,6 +103,16 @@ export interface HostConfig {
     skipSkills?: string[];
     /** Skill directories to include (allowlist). Union logic: include minus skip. */
     includeSkills?: string[];
+    /**
+     * Render this host's skills as another host's (same resolvers, frontmatter,
+     * section layout and output paths as that host), then apply this host's own
+     * suppressedResolvers, pathRewrites and toolRewrites. For a runtime that IS
+     * the other host's agent with the skills delivered somewhere else (norc:
+     * Claude Code, in a NORC run's folder). Such a host is rendered only when
+     * named (`--host <name>`), never by `--host all`: it writes the same files
+     * as the host it renders as.
+     */
+    renderAs?: string;
   };
 
   // --- Content Rewrites ---
@@ -234,6 +244,16 @@ export function validateAllConfigs(configs: HostConfig[], validResolverNames?: R
   for (const config of configs) {
     const configErrors = validateHostConfig(config, validResolverNames);
     errors.push(...configErrors.map(e => `[${config.name}] ${e}`));
+  }
+
+  // renderAs names a registered host that is itself rendered directly.
+  for (const config of configs) {
+    const base = config.generation.renderAs;
+    if (base === undefined) continue;
+    const target = configs.find(c => c.name === base);
+    if (!target || target.name === config.name || target.generation.renderAs) {
+      errors.push(`[${config.name}] generation.renderAs '${base}' must name another host that has no renderAs`);
+    }
   }
 
   // Cross-config uniqueness checks

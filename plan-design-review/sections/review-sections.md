@@ -1,11 +1,12 @@
 <!-- AUTO-GENERATED from review-sections.md.tmpl — do not edit directly -->
-<!-- Regenerate: bun run gen:skill-docs -->
+<!-- Regenerate: bun run gen:skill-docs --host norc -->
+<!-- Changed from upstream gstack for NORC (paths, switched-off blocks, removed pitch): see CHANGES.md -->
 ## Review Sections (7 passes, after scope is agreed)
 
 **Anti-skip rule:** Never condense, abbreviate, or skip any review pass (1-7) regardless of plan type (strategy, spec, code, infra). Every pass in this skill exists for a reason. "This is a strategy doc so design passes don't apply" is always wrong — design gaps are where implementation breaks down. If a pass genuinely has zero findings, say "No issues found" and move on — but you must evaluate it.
 
 **Context:** This section continues `plan-design-review/SKILL.md`. If its setup
-is no longer in context, Read `~/.claude/skills/gstack/plan-design-review/SKILL.md`
+is no longer in context, Read `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/plan-design-review/SKILL.md`
 for the System Audit, Design Philosophy, Step 0, Step 0.5 mockup setup (`$D`),
 and Section self-check. Use their existing results; do not restart the review.
 
@@ -35,31 +36,17 @@ is still waiting for its first issue decision.
 Search for relevant learnings from previous sessions:
 
 ```bash
-_CROSS_PROJ=$(~/.claude/skills/gstack/bin/gstack-config get cross_project_learnings 2>/dev/null || echo "unset")
+_CROSS_PROJ=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-config get cross_project_learnings 2>/dev/null || echo "unset")
 echo "CROSS_PROJECT: $_CROSS_PROJ"
 if [ "$_CROSS_PROJ" = "true" ]; then
-  { _LE=$(~/.claude/skills/gstack/bin/gstack-learnings-search --limit 10 --cross-project 2>&1 >&3 3>&-); _LR=$?; } 3>&1
+  { _LE=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-learnings-search --limit 10 --cross-project 2>&1 >&3 3>&-); _LR=$?; } 3>&1
 else
-  { _LE=$(~/.claude/skills/gstack/bin/gstack-learnings-search --limit 10 2>&1 >&3 3>&-); _LR=$?; } 3>&1
+  { _LE=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-learnings-search --limit 10 2>&1 >&3 3>&-); _LR=$?; } 3>&1
 fi
 [ "$_LR" = 0 ] || { _LE=${_LE%%$'\n'*}; echo "LEARNINGS: unavailable (${_LE:-exit $_LR})"; }
 ```
 
-If `CROSS_PROJECT` is `unset` (first time): Use AskUserQuestion:
-
-> gstack can search learnings from your other projects on this machine to find
-> patterns that might apply here. This stays local (no data leaves your machine).
-> Recommended for solo developers. Skip if you work on multiple client codebases
-> where cross-contamination would be a concern.
-
-Options:
-- A) Enable cross-project learnings (recommended)
-- B) Keep learnings project-scoped only
-
-If A: run `~/.claude/skills/gstack/bin/gstack-config set cross_project_learnings true`
-If B: run `~/.claude/skills/gstack/bin/gstack-config set cross_project_learnings false`
-
-Then re-run the search with the appropriate flag.
+In a NORC run learnings stay with this project: never ask the person about learnings from their other projects, and never set `cross_project_learnings`.
 
 If learnings are found, incorporate them into your analysis. When a review finding
 matches a past learning, display:
@@ -303,7 +290,7 @@ For design debt: missing a11y, unresolved responsive behavior, deferred empty st
 Then present options: **A)** Add to TODOS.md **B)** Skip — not valuable enough **C)** Build it now in this PR instead of deferring.
 
 Before synthesizing tasks or the completion summary, perform the approval
-reconciliation from the Section self-check in `~/.claude/skills/gstack/plan-design-review/SKILL.md` (Read it if no longer in context). Export only agreed implementation work; retain unapproved remedies as pending findings.
+reconciliation from the Section self-check in `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/plan-design-review/SKILL.md` (Read it if no longer in context). Export only agreed implementation work; retain unapproved remedies as pending findings.
 Count only individually approved new decisions in "Decisions made" and the
 review log; a proposed remedy or next-step answer contributes zero.
 
@@ -341,8 +328,8 @@ Rules:
 backslashes serialize cleanly — never use hand-rolled `echo` / `printf`.
 
 ```bash
-GSTACK_STATE_ROOT=$(~/.claude/skills/gstack/bin/gstack-paths --get GSTACK_STATE_ROOT); : "${GSTACK_STATE_ROOT:?gstack-paths failed; reinstall with ./setup or /gstack-upgrade}"
-SLUG=$(~/.claude/skills/gstack/bin/gstack-slug --get SLUG 2>/dev/null)
+GSTACK_STATE_ROOT=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-paths --get GSTACK_STATE_ROOT); : "${GSTACK_STATE_ROOT:?gstack-paths failed; reinstall with ./setup or /gstack-upgrade}"
+SLUG=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug --get SLUG 2>/dev/null)
 TASKS_DIR="$GSTACK_STATE_ROOT/projects/${SLUG:-unknown}"
 mkdir -p "$TASKS_DIR"
 TASKS_FILE="$TASKS_DIR/tasks-design-review-$(date +%Y%m%d-%H%M%S).jsonl"
@@ -447,7 +434,7 @@ Use an explicitly requested output/report file first. Otherwise use the reviewed
 
 ### Generate the report
 
-Run `~/.claude/skills/gstack/bin/gstack-review-read` for prior review entries.
+Run `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-review-read` for prior review entries.
 Use the current Completion Summary or DX Scorecard for this review's status and findings;
 apply the Review Log field rules below and add exactly one to its prior run count.
 Do not pre-log this run to populate the report.
@@ -542,7 +529,7 @@ above. On failure, report the error and stop; do not log completion or an accept
 metadata to `~/.gstack/`; the following dashboard reads the saved result.
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-review-log '{"skill":"plan-design-review","timestamp":"TIMESTAMP","status":"STATUS","initial_score":N,"overall_score":N,"unresolved":N,"decisions_made":N,"commit":"COMMIT"}'
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-review-log '{"skill":"plan-design-review","timestamp":"TIMESTAMP","status":"STATUS","initial_score":N,"overall_score":N,"unresolved":N,"decisions_made":N,"commit":"COMMIT"}'
 ```
 
 Substitute values from the Completion Summary:
@@ -559,7 +546,7 @@ Substitute values from the Completion Summary:
 After completing the review, read the review log and config to display the dashboard.
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-review-read
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-review-read
 ```
 
 **1. Choose the records to display.** Use the latest record for each row below.
@@ -645,7 +632,7 @@ If you discovered a non-obvious pattern, pitfall, or architectural insight durin
 this session, log it for future sessions:
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-learnings-log '{"skill":"plan-design-review","type":"TYPE","key":"SHORT_KEY","insight":"DESCRIPTION","confidence":N,"source":"SOURCE","files":["path/to/relevant/file"]}'
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-learnings-log '{"skill":"plan-design-review","type":"TYPE","key":"SHORT_KEY","insight":"DESCRIPTION","confidence":N,"source":"SOURCE","files":["path/to/relevant/file"]}'
 ```
 
 **Types:** `pattern` (reusable approach), `pitfall` (what NOT to do), `preference`
@@ -688,8 +675,8 @@ source_skill: plan-design-review
 After write, invalidate affected digests:
 
 ```bash
-SLUG=$(~/.claude/skills/gstack/bin/gstack-slug --get SLUG 2>/dev/null) || true
-  ~/.claude/skills/gstack/bin/gstack-brain-cache invalidate brand --project "$SLUG" 2>/dev/null || true
+SLUG=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug --get SLUG 2>/dev/null) || true
+  "${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-brain-cache invalidate brand --project "$SLUG" 2>/dev/null || true
 ```
 
 ## Brain Cache Background Refresh
@@ -700,8 +687,8 @@ This is non-blocking — the user doesn't wait. Next invocation benefits
 from the warm cache.
 
 ```bash
-SLUG=$(~/.claude/skills/gstack/bin/gstack-slug --get SLUG 2>/dev/null) || true
-(~/.claude/skills/gstack/bin/gstack-brain-cache refresh --project "$SLUG" 2>/dev/null &) || true
+SLUG=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug --get SLUG 2>/dev/null) || true
+("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-brain-cache refresh --project "$SLUG" 2>/dev/null &) || true
 ```
 
 

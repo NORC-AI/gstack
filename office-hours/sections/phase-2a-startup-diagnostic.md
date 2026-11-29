@@ -1,5 +1,6 @@
 <!-- AUTO-GENERATED from phase-2a-startup-diagnostic.md.tmpl — do not edit directly -->
-<!-- Regenerate: bun run gen:skill-docs -->
+<!-- Regenerate: bun run gen:skill-docs --host norc -->
+<!-- Changed from upstream gstack for NORC (paths, switched-off blocks, removed pitch): see CHANGES.md -->
 ### Operating Principles
 
 These are non-negotiable. They shape every response in this mode.

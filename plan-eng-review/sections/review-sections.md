@@ -1,5 +1,6 @@
 <!-- AUTO-GENERATED from review-sections.md.tmpl — do not edit directly -->
-<!-- Regenerate: bun run gen:skill-docs -->
+<!-- Regenerate: bun run gen:skill-docs --host norc -->
+<!-- Changed from upstream gstack for NORC (paths, switched-off blocks, removed pitch): see CHANGES.md -->
 ## Review preparation
 
 Follow the blocks below in order after startup. Confidence Calibration and
@@ -27,7 +28,7 @@ separately. Include actual decisions in Outside Voice's bounded input.
 Choose the **report file** before any ledger write:
 1. Use the output/report path explicitly requested by the user.
 2. Otherwise use the selected plan file, if there is one.
-3. Otherwise use `$GSTACK_STATE_ROOT/projects/$SLUG/$BRANCH-eng-review-{YYYYMMDD-HHMMSS}.md`, adding a suffix on collision. Obtain assignments from `~/.claude/skills/gstack/bin/gstack-paths` and `~/.claude/skills/gstack/bin/gstack-slug`; failed commands or missing values make this path unavailable.
+3. Otherwise use `$GSTACK_STATE_ROOT/projects/$SLUG/$BRANCH-eng-review-{YYYYMMDD-HHMMSS}.md`, adding a suffix on collision. Obtain assignments from `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-paths` and `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug`; failed commands or missing values make this path unavailable.
 
 Never substitute an unrelated active plan or silently replace a requested destination.
 
@@ -70,31 +71,17 @@ at EOF if absent; create that terminal report only at Plan File Review Report.
 Search for relevant learnings from previous sessions:
 
 ```bash
-_CROSS_PROJ=$(~/.claude/skills/gstack/bin/gstack-config get cross_project_learnings 2>/dev/null || echo "unset")
+_CROSS_PROJ=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-config get cross_project_learnings 2>/dev/null || echo "unset")
 echo "CROSS_PROJECT: $_CROSS_PROJ"
 if [ "$_CROSS_PROJ" = "true" ]; then
-  { _LE=$(~/.claude/skills/gstack/bin/gstack-learnings-search --limit 10 --cross-project 2>&1 >&3 3>&-); _LR=$?; } 3>&1
+  { _LE=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-learnings-search --limit 10 --cross-project 2>&1 >&3 3>&-); _LR=$?; } 3>&1
 else
-  { _LE=$(~/.claude/skills/gstack/bin/gstack-learnings-search --limit 10 2>&1 >&3 3>&-); _LR=$?; } 3>&1
+  { _LE=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-learnings-search --limit 10 2>&1 >&3 3>&-); _LR=$?; } 3>&1
 fi
 [ "$_LR" = 0 ] || { _LE=${_LE%%$'\n'*}; echo "LEARNINGS: unavailable (${_LE:-exit $_LR})"; }
 ```
 
-If `CROSS_PROJECT` is `unset` (first time): Build a full decision brief from these facts and options using the preamble format, then ask and wait:
-
-> gstack can search learnings from your other projects on this machine to find
-> patterns that might apply here. This stays local (no data leaves your machine).
-> Recommended for solo developers. Skip if you work on multiple client codebases
-> where cross-contamination would be a concern.
-
-Options:
-- A) Enable cross-project learnings (recommended)
-- B) Keep learnings project-scoped only
-
-If A: run `~/.claude/skills/gstack/bin/gstack-config set cross_project_learnings true`
-If B: run `~/.claude/skills/gstack/bin/gstack-config set cross_project_learnings false`
-
-Then re-run the search with the appropriate flag.
+In a NORC run learnings stay with this project: never ask the person about learnings from their other projects, and never set `cross_project_learnings`.
 
 If learnings are found, incorporate them into your analysis. When a review finding
 matches a past learning, display:
@@ -418,11 +405,11 @@ changes or write findings into the plan yet.
 - **Distribution check:** For new artifacts, verify build/publish CI/CD, target
    OS/architectures and download/install channels. Put deferrals in "NOT in scope".
 
-**Reality rows (required):** run `~/.claude/skills/gstack/bin/gstack-plan-reality rows --phase eng` and work its
+**Reality rows (required):** run `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-plan-reality rows --phase eng` and work its
 rows (tier 1 always, never `n/a`: premise-table, already-done, surface-check, binding-decisions, numbers, deferred-asks, pr-count; tier 2 by detected scope, `--scope <csv>`).
 Every row cites a file:line receipt (with no linked issue, deferred-asks is `pass`); the premise table counts `unverified=<n>`. End with
 one line per row, `REALITY: <row> pass|finding|n/a <summary> <file:line>`, then run
-`~/.claude/skills/gstack/bin/gstack-plan-reality check --phase eng <review-file|->` (prints `PLAN_REALITY`): a missing row is `incomplete`
+`"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-plan-reality check --phase eng <review-file|->` (prints `PLAN_REALITY`): a missing row is `incomplete`
 unattended; interactive runs repair twice, then warn at the gate.
 
 ### B. Resolve complexity selectors
@@ -481,7 +468,7 @@ Continue to Section 1 only when no answer is pending.
 ### Reality rows (why each exists)
 
 Each row is tied to the incident that earned it; its check is what
-`~/.claude/skills/gstack/bin/gstack-plan-reality rows --phase <p> --deep` prints. Tier 1 rows are required in every review and never
+`"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-plan-reality rows --phase <p> --deep` prints. Tier 1 rows are required in every review and never
 `n/a`; a tier 2 row is required only when the detected scope names its scope (`--scope`).
 
 | Row | Tier | Scope | Incident that earned it |
@@ -809,9 +796,9 @@ Then write the Test Plan Artifact below, even while some choices are still unans
 After the Test review decision gate, record the approved test requirements in an artifact for `/qa` and `/qa-only`. Write it even when choices are still pending; list any unresolved choices separately as pending, not required implementation. Update this artifact if later approved decisions change the tests. Use the Review record and write policy above.
 
 ```bash
-GSTACK_STATE_ROOT=$(~/.claude/skills/gstack/bin/gstack-paths --get GSTACK_STATE_ROOT); : "${GSTACK_STATE_ROOT:?gstack-paths failed; reinstall with ./setup or /gstack-upgrade}"
-BRANCH=$(~/.claude/skills/gstack/bin/gstack-slug --get BRANCH 2>/dev/null)
-SLUG=$(~/.claude/skills/gstack/bin/gstack-slug --get SLUG 2>/dev/null) && mkdir -p "$GSTACK_STATE_ROOT/projects/$SLUG" && echo "PROJECT_DIR: $GSTACK_STATE_ROOT/projects/$SLUG"  # sets SLUG and BRANCH
+GSTACK_STATE_ROOT=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-paths --get GSTACK_STATE_ROOT); : "${GSTACK_STATE_ROOT:?gstack-paths failed; reinstall with ./setup or /gstack-upgrade}"
+BRANCH=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug --get BRANCH 2>/dev/null)
+SLUG=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug --get SLUG 2>/dev/null) && mkdir -p "$GSTACK_STATE_ROOT/projects/$SLUG" && echo "PROJECT_DIR: $GSTACK_STATE_ROOT/projects/$SLUG"  # sets SLUG and BRANCH
 TEST_PLAN_USER=$(whoami)
 DATETIME=$(date +%Y%m%d-%H%M%S)
 ```
@@ -876,7 +863,7 @@ review. The user turns this off only by asking explicitly
 
 ```bash
 
-if ! _OUTSIDE_CFG=$("$HOME/.claude/skills/gstack/bin/gstack-config" get --stored codex_reviews) || [ "$_OUTSIDE_CFG" = disabled ]; then
+if ! _OUTSIDE_CFG=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}/bin/gstack-config" get --stored codex_reviews) || [ "$_OUTSIDE_CFG" = disabled ]; then
   echo 'CODEX_MODE: disabled'
 elif ( # GSTACK_ACTIVE_HOST names the harness, never the model.
 if { [ -n "${CODEX_THREAD_ID:-}" ] || [ -n "${CODEX_SANDBOX:-}" ] || [ "${GSTACK_ACTIVE_HOST:-}" = codex ]; }; then
@@ -923,12 +910,12 @@ If logging fails, report the persistence failure and retain the disabled opt-out
 
 ```bash
 
-_DISABLED_REVIEW_MODE=$("$HOME/.claude/skills/gstack/bin/gstack-config" get codex_reviews 2>/dev/null) || {
+_DISABLED_REVIEW_MODE=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}/bin/gstack-config" get codex_reviews 2>/dev/null) || {
   echo 'Cannot read codex_reviews; disabled outside coverage was not recorded.' >&2
   exit 1
 }
 if [ "$_DISABLED_REVIEW_MODE" = disabled ]; then
-  "$HOME/.claude/skills/gstack/bin/gstack-review-log" '{"skill":"codex-plan-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"skipped","source":"none","host":"claude","outside_provider":"codex","outside_status":"disabled","phase":"plan-review","commit":"'"$(git rev-parse --short HEAD 2>/dev/null || true)"'"}'
+  "${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}/bin/gstack-review-log" '{"skill":"codex-plan-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"skipped","source":"none","host":"claude","outside_provider":"codex","outside_status":"disabled","phase":"plan-review","commit":"'"$(git rev-parse --short HEAD 2>/dev/null || true)"'"}'
 fi
 ```
 
@@ -991,7 +978,7 @@ trap 'rm -rf "$_OUTSIDE_TMP"' EXIT
 _OUTSIDE_INPUT="$_OUTSIDE_TMP/prompt"
 cat -- '<prepared-prompt-file>' >"$_OUTSIDE_INPUT" || exit 1
 
-_CODEX_PROBE="$HOME/.claude/skills/gstack/bin/gstack-codex-probe"
+_CODEX_PROBE="${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}/bin/gstack-codex-probe"
 export _CODEX_DEADLINE=$(($(date +%s)+300)); _CODEX_OUT=$("$_CODEX_PROBE" role-ready exec) || exit $?
 _CODEX_SEL=$(echo "$_CODEX_OUT" | sed -n 's/^CODEX_SEL: //p')
 _CODEX_SANDBOX_MODE=$(echo "$_CODEX_OUT" | sed -n 's/^CODEX_SANDBOX: //p')
@@ -1002,7 +989,7 @@ cat "$_OUTSIDE_TMP/text" 2>/dev/null || tail -n 20 "$_OUTSIDE_TMP/events"
 
 cat "$_OUTSIDE_TMP/stderr" >&2 || { [ "$_OUTSIDE_EXIT" -ne 0 ] || _OUTSIDE_EXIT=1; }
 _OUTSIDE_RC=0
-bun --no-env-file --config=/dev/null "$HOME/.claude/skills/gstack/lib/outside-review-result.ts" --label 'Codex outside review' --exit "$_OUTSIDE_EXIT" --stderr "$_OUTSIDE_TMP/stderr" --events "$_OUTSIDE_TMP/events" review "$_OUTSIDE_TMP/text" || _OUTSIDE_RC=$?
+bun --no-env-file --config=/dev/null "${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}/lib/outside-review-result.ts" --label 'Codex outside review' --exit "$_OUTSIDE_EXIT" --stderr "$_OUTSIDE_TMP/stderr" --events "$_OUTSIDE_TMP/events" review "$_OUTSIDE_TMP/text" || _OUTSIDE_RC=$?
 case "$_OUTSIDE_RC" in
   0|3) ;;
   4) echo 'OUTSIDE_STATUS: unverified provider=codex host=claude'; exit 4 ;;
@@ -1087,7 +1074,7 @@ Report all findings, dispositions and remaining disagreements after resolving th
 
 **Persist the result:**
 ```bash
-~/.claude/skills/gstack/bin/gstack-review-log '{"skill":"codex-plan-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","host":"claude","outside_provider":"codex","outside_status":"OUTSIDE_STATUS","phase":"plan-review","commit":"'"$(git rev-parse --short HEAD)"'"}'
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-review-log '{"skill":"codex-plan-review","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","status":"STATUS","source":"SOURCE","host":"claude","outside_provider":"codex","outside_status":"OUTSIDE_STATUS","phase":"plan-review","commit":"'"$(git rev-parse --short HEAD)"'"}'
 ```
 
 Substitute: STATUS = "clean" only if a reviewer completed and found no issues; "issues_found" if findings exist, or "unavailable" if neither reviewer completed. Never count missing coverage as a clean review. A completed native fallback uses SOURCE=in-host, OUTSIDE_STATUS=unavailable, and STATUS=clean or issues_found from its findings. These findings are the reviewer's, even if later resolved by the parent.
@@ -1106,7 +1093,7 @@ Finish the Outside Voice branch. Only completed reviews enter Cross-model tensio
 After Sections 1–4 and Outside Voice, resolve the TODO choices, then check Approval readiness before Required outputs.
 
 ### TODOS.md updates
-Review every potential TODO. Reuse an exact prior disposition under Decision procedure; ask about each unanswered proposal in its own AskUserQuestion. Never batch TODOs or silently skip them. Use `~/.claude/skills/gstack/review/TODOS-format.md`.
+Review every potential TODO. Reuse an exact prior disposition under Decision procedure; ask about each unanswered proposal in its own AskUserQuestion. Never batch TODOs or silently skip them. Use `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/review/TODOS-format.md`.
 
 For each TODO, record **What**, **Why**, **Pros**, **Cons** (cost/complexity/risk),
 **Context** (motivation, current state, where to start in 3 months), and
@@ -1234,8 +1221,8 @@ Rules:
 backslashes serialize cleanly — never use hand-rolled `echo` / `printf`.
 
 ```bash
-GSTACK_STATE_ROOT=$(~/.claude/skills/gstack/bin/gstack-paths --get GSTACK_STATE_ROOT); : "${GSTACK_STATE_ROOT:?gstack-paths failed; reinstall with ./setup or /gstack-upgrade}"
-SLUG=$(~/.claude/skills/gstack/bin/gstack-slug --get SLUG 2>/dev/null)
+GSTACK_STATE_ROOT=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-paths --get GSTACK_STATE_ROOT); : "${GSTACK_STATE_ROOT:?gstack-paths failed; reinstall with ./setup or /gstack-upgrade}"
+SLUG=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug --get SLUG 2>/dev/null)
 TASKS_DIR="$GSTACK_STATE_ROOT/projects/${SLUG:-unknown}"
 mkdir -p "$TASKS_DIR"
 TASKS_FILE="$TASKS_DIR/tasks-eng-review-$(date +%Y%m%d-%H%M%S).jsonl"
@@ -1306,7 +1293,7 @@ Use the report file already selected under **Review record and write policy**. D
 
 ### Generate the report
 
-Run `~/.claude/skills/gstack/bin/gstack-review-read` for prior review entries.
+Run `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-review-read` for prior review entries.
 Use the current Completion Summary for this review's status and findings;
 apply the Review Log field rules below and add exactly one to its prior run count.
 Do not pre-log this run to populate the report.
@@ -1399,8 +1386,8 @@ Do NOT replace the section in place; delete it and append the new report at EOF.
 Use these commands in finish step 3, after successful Read-back. Both logs follow the write policy: required review log, best-effort decision log.
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-review-log '{"skill":"plan-eng-review","timestamp":"TIMESTAMP","status":"STATUS","unresolved":N,"critical_gaps":N,"issues_found":N,"mode":"MODE","commit":"COMMIT"}' || exit $?
-~/.claude/skills/gstack/bin/gstack-decision-log '{"decision":"Eng review (MODE): ARCH_SUMMARY","rationale":"KEY_DECISION","scope":"branch","source":"skill","confidence":8}' 2>/dev/null || true
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-review-log '{"skill":"plan-eng-review","timestamp":"TIMESTAMP","status":"STATUS","unresolved":N,"critical_gaps":N,"issues_found":N,"mode":"MODE","commit":"COMMIT"}' || exit $?
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-decision-log '{"decision":"Eng review (MODE): ARCH_SUMMARY","rationale":"KEY_DECISION","scope":"branch","source":"skill","confidence":8}' 2>/dev/null || true
 ```
 
 Second command: `ARCH_SUMMARY` = findings/dispositions; `KEY_DECISION` = durable
@@ -1421,7 +1408,7 @@ Only a successful required log permits publication as a saved review.
 After completing the review, read the review log and config to display the dashboard.
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-review-read
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-review-read
 ```
 
 **1. Choose the records to display.** Use the latest record for each row below.
@@ -1520,7 +1507,7 @@ without adding or strengthening them in the question or descriptions. A test
 required before editing one function does not make every independent lane wait.
 A next-step answer approves no implementation change.
 
-When the user chooses C: **Implementation model:** relay model/source from `"$HOME/.claude/skills/gstack/bin/gstack-models" resolve --role implementation --provider anthropic`. gstack cannot change this session. Recommend only; no spawn or config edits unless asked. On error, relay its repair, not a model. [Policy setup](https://github.com/garrytan/gstack/blob/main/docs/model-policy.md).
+When the user chooses C: **Implementation model:** relay model/source from `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}/bin/gstack-models" resolve --role implementation --provider anthropic`. gstack cannot change this session. Recommend only; no spawn or config edits unless asked. On error, relay its repair, not a model. [Policy setup](https://github.com/garrytan/gstack/blob/main/docs/model-policy.md).
 
 ## Learning hooks
 
@@ -1533,7 +1520,7 @@ If you discovered a non-obvious pattern, pitfall, or architectural insight durin
 this session, log it for future sessions:
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-learnings-log '{"skill":"plan-eng-review","type":"TYPE","key":"SHORT_KEY","insight":"DESCRIPTION","confidence":N,"source":"SOURCE","files":["path/to/relevant/file"]}'
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-learnings-log '{"skill":"plan-eng-review","type":"TYPE","key":"SHORT_KEY","insight":"DESCRIPTION","confidence":N,"source":"SOURCE","files":["path/to/relevant/file"]}'
 ```
 
 **Types:** `pattern` (reusable approach), `pitfall` (what NOT to do), `preference`
@@ -1580,6 +1567,6 @@ source_skill: plan-eng-review
 After write, invalidate affected digests:
 
 ```bash
-SLUG=$(~/.claude/skills/gstack/bin/gstack-slug --get SLUG 2>/dev/null) || true
+SLUG=$("${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-slug --get SLUG 2>/dev/null) || true
   # (no per-skill invalidation targets configured)
 ```

@@ -239,7 +239,10 @@ describe('CEO plan persistence uses the selected state root', () => {
             'printf "\\nCEO_STATE_VERIFIED\\n"',
           ].join('\n')], {
             cwd: temporary,
-            env: { PATH: process.env.PATH, USERPROFILE: '', HOME: home,
+            // GSTACK_ROOT: the NORC render of SKILL.md names the copy's root as
+            // "${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}" instead of
+            // ~/.claude/skills/gstack, so the rebinding above matches nothing there.
+            env: { PATH: process.env.PATH, USERPROFILE: '', HOME: home, GSTACK_ROOT: ROOT,
               GSTACK_TEST_BIN: path.join(ROOT, 'bin'), GSTACK_PROJECT_SLUG: 'ceo-state-fixture',
               GSTACK_HOME: route === 'explicit' ? explicit : '',
               CLAUDE_PLUGIN_DATA: route === 'home' ? '' : plugin,
@@ -312,6 +315,52 @@ describe('CEO plan persistence uses the selected state root', () => {
   }
 });
 
+// The NORC copy (CHANGES.md section 5). A NORC run: Claude Code started by
+// NORC's runner, this copy delivered read-only at <run folder>/.norc-packs/gstack,
+// NORC_PACKS_DIR exported, nothing else set. A block of the NORC render must
+// find the copy through that variable and keep state in the run's own folder,
+// whatever directory it runs in (the first trial ran one after `cd` into the
+// read-only copy), and must leave the person's home alone.
+describe('a NORC run keeps state in its own folder', () => {
+  const rendered = fs.readFileSync(path.join(ROOT, 'plan-ceo-review', 'SKILL.md'), 'utf8');
+  // Skipped when the claude render was written back over the NORC one.
+  test.skipIf(!rendered.includes('${NORC_PACKS_DIR:-.norc-packs}/gstack'))('a rendered block run with NORC_PACKS_DIR alone writes under <run folder>/.gstack-state', () => {
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'norc-run-state-'));
+    try {
+      const home = path.join(temporary, 'home');
+      const runFolder = path.join(temporary, 'run');
+      const packs = path.join(runFolder, '.norc-packs');
+      fs.mkdirSync(home);
+      fs.mkdirSync(packs, { recursive: true });
+      fs.symlinkSync(ROOT, path.join(packs, 'gstack'), 'dir');
+      const expected = path.join(runFolder, '.gstack-state', 'projects', 'ceo-state-fixture', 'ceo-plans');
+      const section = rendered.split('### 0H. Persist CEO Plan')[1]!.split('\n```markdown\n')[0]!;
+      const blocks = [...section.matchAll(/```bash\n([\s\S]*?)```/g)].map(match => match[1]!);
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0]).not.toContain('.claude/skills/gstack');
+      for (const cwd of [runFolder, path.join(packs, 'gstack')]) {
+        const result = spawnSync('bash', ['-c', ['set -eu', ...blocks].join('\n')], {
+          cwd,
+          env: { PATH: process.env.PATH, USERPROFILE: '', HOME: home, NORC_PACKS_DIR: packs,
+            GSTACK_PROJECT_SLUG: 'ceo-state-fixture', TMPDIR: path.join(temporary, 'tmp') } as Record<string, string>,
+          encoding: 'utf8', timeout: 10_000,
+        });
+        expect(result.error).toBeUndefined();
+        expect(result.stderr).toBe('');
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain(`CEO_PLANS=${expected}\n`);
+        expect(fs.statSync(expected).isDirectory()).toBe(true);
+      }
+      // Nothing in the person's home, nothing beside the run folder.
+      expect(fs.readdirSync(home)).toEqual([]);
+      expect(fs.readdirSync(temporary).sort()).toEqual(['home', 'run', 'tmp']);
+      expect(fs.readdirSync(runFolder).sort()).toEqual(['.gstack-state', '.norc-packs']);
+    } finally {
+      fs.rmSync(temporary, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('gstack-paths state-root contract (W1)', () => {
   const DOC = 'https://github.com/garrytan/gstack/blob/main/docs/state-root.md';
   function runRaw(args: string[], env: Record<string, string>, bin = BIN) {
@@ -327,6 +376,37 @@ describe('gstack-paths state-root contract (W1)', () => {
     expect(run({ HOME: '/tmp/home', GSTACK_STATE_DIR: '/tmp/c' }).GSTACK_STATE_ROOT).toBe('/tmp/c');
     expect(run({ HOME: '/tmp/home', GSTACK_HOME: '/tmp/b', GSTACK_STATE_DIR: '/tmp/c' }).GSTACK_STATE_ROOT).toBe('/tmp/b');
     expect(run({ HOME: '/tmp/home', GSTACK_STATE_DIR: '/tmp/c', CLAUDE_PLUGIN_DATA: '/tmp/p', CLAUDE_PLUGIN_ROOT: '/x/gstack' }).GSTACK_STATE_ROOT).toBe('/tmp/c');
+  });
+
+  // The NORC copy's slot (CHANGES.md section 5): a NORC run keeps its state in
+  // the run's own folder, beside the packs folder the runner exports.
+  test('NORC_PACKS_DIR joins the chain after the explicit variables and before plugin data', () => {
+    const norc = { HOME: '/tmp/home', NORC_PACKS_DIR: '/tmp/run/.norc-packs' };
+    expect(run(norc).GSTACK_STATE_ROOT).toBe('/tmp/run/.gstack-state');
+    expect(run({ ...norc, NORC_PACKS_DIR: '/tmp/run/.norc-packs/' }).GSTACK_STATE_ROOT).toBe('/tmp/run/.gstack-state');
+    expect(run({ ...norc, CLAUDE_PLUGIN_DATA: '/tmp/p', CLAUDE_PLUGIN_ROOT: '/x/gstack' }).GSTACK_STATE_ROOT).toBe('/tmp/run/.gstack-state');
+    expect(run({ ...norc, GSTACK_STATE_DIR: '/tmp/c' }).GSTACK_STATE_ROOT).toBe('/tmp/c');
+    expect(run({ ...norc, GSTACK_HOME: '/tmp/b' }).GSTACK_STATE_ROOT).toBe('/tmp/b');
+    expect(run({ ...norc, GSTACK_STATE_ROOT: '/tmp/a' }).GSTACK_STATE_ROOT).toBe('/tmp/a');
+    expect(run({ ...norc, NORC_PACKS_DIR: '' }).GSTACK_STATE_ROOT).toBe('/tmp/home/.gstack');
+  });
+
+  test('a NORC run: the root does not depend on the directory the command runs in', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gstack-norc-cwd-'));
+    try {
+      const packs = path.join(tmp, 'run', '.norc-packs');
+      fs.mkdirSync(path.join(packs, 'gstack'), { recursive: true });
+      const env = { PATH: process.env.PATH, USERPROFILE: '', TMPDIR: os.tmpdir(), HOME: path.join(tmp, 'home'), NORC_PACKS_DIR: packs } as Record<string, string>;
+      for (const cwd of [tmp, path.join(tmp, 'run'), path.join(packs, 'gstack')]) {
+        const r = spawnSync('bash', [BIN, '--get', 'GSTACK_STATE_ROOT'], { cwd, env, encoding: 'utf-8', timeout: 30_000 });
+        expect(r.status).toBe(0);
+        expect(r.stdout).toBe(`${path.join(tmp, 'run', '.gstack-state')}\n`);
+      }
+      expect(fs.readdirSync(tmp).sort()).toEqual(['run']);
+      expect(fs.readdirSync(path.join(tmp, 'run'))).toEqual(['.norc-packs']);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test('reading its own output back as input returns the same root', () => {
@@ -353,6 +433,7 @@ describe('gstack-paths state-root contract (W1)', () => {
         '  GSTACK_STATE_ROOT    unset',
         '  GSTACK_HOME          unset',
         '  GSTACK_STATE_DIR     unset',
+        '  NORC_PACKS_DIR       unset',
         '  CLAUDE_PLUGIN_DATA   unset',
         `  default              ${home}/.gstack  selected`,
         'merged privacy keys (most restrictive value across roots wins):',
@@ -390,6 +471,7 @@ describe('gstack-paths state-root contract (W1)', () => {
         `  GSTACK_STATE_ROOT    ${a}  selected`,
         '  GSTACK_HOME          /tmp/b  ignored',
         '  GSTACK_STATE_DIR     unset',
+        '  NORC_PACKS_DIR       unset',
         '  CLAUDE_PLUGIN_DATA   /tmp/p  ignored',
         `  default              ${home}/.gstack  ignored`,
         `default root ${home}/.gstack also holds gstack state: yes`,
@@ -401,6 +483,46 @@ describe('gstack-paths state-root contract (W1)', () => {
         `docs: ${DOC}`,
         '',
       ].join('\n'));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test('--explain golden: a NORC run', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gstack-explain-'));
+    const home = path.join(tmp, 'home');
+    const packs = path.join(tmp, 'run', '.norc-packs');
+    try {
+      fs.mkdirSync(path.join(home, '.gstack'), { recursive: true });
+      fs.writeFileSync(path.join(home, '.gstack', 'config.yaml'), 'telemetry: off\n');
+      fs.mkdirSync(packs, { recursive: true });
+      const r = runRaw(['--explain'], {
+        HOME: home, GSTACK_TEST_LEGACY_ROOT: '', NORC_PACKS_DIR: packs,
+        CLAUDE_PLUGIN_DATA: '/tmp/p', CLAUDE_PLUGIN_ROOT: '/plugins/gstack',
+      });
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe('');
+      expect(r.stdout).toBe([
+        `state root: ${tmp}/run/.gstack-state (selected by NORC_PACKS_DIR)`,
+        'chain (first non-empty wins):',
+        '  GSTACK_STATE_ROOT    unset',
+        '  GSTACK_HOME          unset',
+        '  GSTACK_STATE_DIR     unset',
+        `  NORC_PACKS_DIR       ${packs}  selected`,
+        '  CLAUDE_PLUGIN_DATA   /tmp/p  ignored',
+        `  default              ${home}/.gstack  ignored`,
+        `default root ${home}/.gstack also holds gstack state: yes`,
+        'merged privacy keys (most restrictive value across roots wins):',
+        `  telemetry:        off (from ${home}/.gstack/config.yaml)`,
+        '  memorable_recall: not set (default applies)',
+        '  codex_reviews:    not set (default applies)',
+        '  update_check:     not set (default applies)',
+        `docs: ${DOC}`,
+        '',
+      ].join('\n'));
+      // --explain only reads: no state root is created, the home root is untouched.
+      expect(fs.readdirSync(path.join(tmp, 'run'))).toEqual(['.norc-packs']);
+      expect(fs.readdirSync(path.join(home, '.gstack'))).toEqual(['config.yaml']);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

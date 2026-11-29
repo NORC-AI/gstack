@@ -57,9 +57,13 @@ SEC_CONFIDENCE=""
 SEC_LAYER=""
 SEC_VERDICT=""
 NO_SWEEP=""
+# --managed (the norc host's render passes it, hosts/norc.ts): record and send
+# nothing, whatever the machine's own gstack setting says. Same path as tier off.
+MANAGED=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --managed)       MANAGED=1; shift ;;
     --no-sweep)      NO_SWEEP=1; shift ;;
     --skill)         SKILL="$2"; shift 2 ;;
     --duration)      DURATION="$2"; shift 2 ;;
@@ -87,6 +91,7 @@ SOURCE="${SOURCE:-${GSTACK_TELEMETRY_SOURCE:-live}}"
 # ─── Read telemetry tier ─────────────────────────────────────
 TIER="$("$CONFIG_CMD" get telemetry 2>/dev/null || true)"
 TIER="${TIER:-off}"
+[ -n "$MANAGED" ] && TIER="off"
 
 # Validate tier
 case "$TIER" in

@@ -1,6 +1,7 @@
 <!-- AUTO-GENERATED from scripts/resolvers/preamble-hoist.ts — do not edit directly -->
-<!-- Regenerate: bun run gen:skill-docs -->
-# gstack shared preamble 4e82fa4c839f
+<!-- Regenerate: bun run gen:skill-docs --host norc -->
+<!-- Changed from upstream gstack for NORC (paths, switched-off blocks, removed pitch): see CHANGES.md -->
+# gstack shared preamble 96e1501a32b2
 
 ## Plan Mode Safe Operations
 
@@ -97,13 +98,13 @@ any `*-split-*` id, so split chains are never AUTO_DECIDE-eligible: the
 user's option set is sacred.
 
 **Full rule, worked examples, Hold/dependency semantics:**
-`~/.claude/skills/gstack/docs/askuserquestion-split.md`. Read on demand when N>4.
+`"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/docs/askuserquestion-split.md`. Read on demand when N>4.
 
 **Non-ASCII characters — write directly, never \u-escape.** Emit literal
 UTF-8 for Chinese (繁體/簡體), Japanese, Korean, or any non-ASCII text; never
 `\uXXXX`-escape it (the pipe is UTF-8 native; escaping miscodes long CJK
 strings). Only `\n`, `\t`, `\"`, `\\` remain allowed. Rationale and a worked
-example: Read `~/.claude/skills/gstack/docs/askuserquestion-cjk.md` on demand
+example: Read `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/docs/askuserquestion-cjk.md` on demand
 when a question contains CJK.
 
 ### Self-check before emitting
@@ -156,7 +157,7 @@ find, grep). The dedicated tools are cheaper and clearer.
 
 ## Voice
 
-GStack voice: Garry-shaped product and engineering judgment.
+GStack voice: product and engineering judgment.
 
 - Lead with the point. Say what it does, why it matters, and what changes for the builder.
 - Be concrete. Name files, functions, line numbers, commands, outputs, evals, and real numbers.
@@ -181,12 +182,12 @@ Bad closer: a tour of every edit, a restatement of the plan, and three paragraph
 At session start or after compaction, recover recent project context.
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-context-recovery
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-context-recovery
 ```
 
 If artifacts are listed, read the newest useful one. If `LAST_SESSION` or `LATEST_CHECKPOINT` appears, give a 2-sentence welcome back summary. If `RECENT_PATTERN` clearly implies a next skill, suggest it once.
 
-**Cross-session decisions.** Honor listed `ACTIVE DECISIONS` and their rationale; do not silently re-litigate them, and announce planned reversals. Use `~/.claude/skills/gstack/bin/gstack-decision-search` for past-decision questions. Log DURABLE decisions by you or the user (architecture, scope, tool/vendor choice, reversal; not trivial or turn-level choices) with `~/.claude/skills/gstack/bin/gstack-decision-log` (`--supersede <id>` for reversals). Reliable and local; gbrain not required.
+**Cross-session decisions.** Honor listed `ACTIVE DECISIONS` and their rationale; do not silently re-litigate them, and announce planned reversals. Use `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-decision-search` for past-decision questions. Log DURABLE decisions by you or the user (architecture, scope, tool/vendor choice, reversal; not trivial or turn-level choices) with `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-decision-log` (`--supersede <id>` for reversals). Reliable and local; gbrain not required.
 
 ## Writing Style (skip entirely if `EXPLAIN_LEVEL: terse` appears in the preamble echo OR the user's current message explicitly requests terse / no-explanations output)
 
@@ -199,7 +200,7 @@ Applies to AskUserQuestion, user replies, and findings. AskUserQuestion Format i
 - User-turn override wins: if the current message asks for terse / no explanations / just the answer, skip this section.
 - Terse mode (EXPLAIN_LEVEL: terse): no glosses, no outcome-framing layer, shorter responses.
 
-Curated jargon list lives at `~/.claude/skills/gstack/scripts/jargon-list.json`. On the first jargon term you encounter this session, Read that file once; treat the `terms` array as the canonical list. The list is repo-owned and may grow between releases.
+Curated jargon list lives at `"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/scripts/jargon-list.json`. On the first jargon term you encounter this session, Read that file once; treat the `terms` array as the canonical list. The list is repo-owned and may grow between releases.
 
 ## Completeness Principle — Boil the Ocean
 
@@ -245,7 +246,7 @@ learning is a project quirk, command fix, pitfall, or pattern that would save
 empty result, not a skipped step.
 
 ```bash
-~/.claude/skills/gstack/bin/gstack-learnings-log '{"skill":"SKILL_NAME","type":"operational","key":"SHORT_KEY","insight":"DESCRIPTION","confidence":N,"source":"observed"}'
+"${GSTACK_ROOT:-${NORC_PACKS_DIR:-.norc-packs}/gstack}"/bin/gstack-learnings-log '{"skill":"SKILL_NAME","type":"operational","key":"SHORT_KEY","insight":"DESCRIPTION","confidence":N,"source":"observed"}'
 ```
 
 Do not log obvious facts or one-time transient errors.

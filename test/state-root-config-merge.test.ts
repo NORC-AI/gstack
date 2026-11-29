@@ -140,7 +140,7 @@ describe('trust-policy deny tiers merge through bin/gstack-gbrain-repo-policy', 
 });
 
 describe('test preload hermeticity', () => {
-  test('bun test strips an inherited GSTACK_STATE_ROOT / GSTACK_STATE_DIR with one line each, and redirects the legacy root', () => {
+  test('bun test strips an inherited GSTACK_STATE_ROOT / GSTACK_STATE_DIR / NORC_PACKS_DIR with one line each, and redirects the legacy root', () => {
     const probe = path.join(tmp, 'probe.test.ts');
     fs.writeFileSync(probe, [
       "import { test, expect } from 'bun:test';",
@@ -148,19 +148,21 @@ describe('test preload hermeticity', () => {
       "test('probe', () => {",
       "  expect(process.env.GSTACK_STATE_ROOT).toBeUndefined();",
       "  expect(process.env.GSTACK_STATE_DIR).toBeUndefined();",
+      "  expect(process.env.NORC_PACKS_DIR).toBeUndefined();",
       "  expect(process.env.GSTACK_TEST_LEGACY_ROOT).toBeTruthy();",
       "  expect(resolveStateRoot()).toBe(process.env.GSTACK_HOME);",
       "});",
     ].join('\n'));
     const r = spawnSync('bun', ['test', '--preload', path.join(ROOT, 'test-setup.ts'), probe], {
       cwd: tmp,
-      env: { ...env, GSTACK_HOME: resolved, GSTACK_STATE_ROOT: path.join(tmp, 'ambient'), GSTACK_STATE_DIR: path.join(tmp, 'ambient2') },
+      env: { ...env, GSTACK_HOME: resolved, GSTACK_STATE_ROOT: path.join(tmp, 'ambient'), GSTACK_STATE_DIR: path.join(tmp, 'ambient2'), NORC_PACKS_DIR: path.join(tmp, 'ambient3', '.norc-packs') },
       encoding: 'utf-8',
       timeout: 60_000,
     });
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('test-setup: stripped inherited GSTACK_STATE_ROOT; tests isolate state via GSTACK_HOME');
     expect(r.stderr).toContain('test-setup: stripped inherited GSTACK_STATE_DIR; tests isolate state via GSTACK_HOME');
-    expect(r.stderr.match(/test-setup: stripped/g)?.length).toBe(2);
+    expect(r.stderr).toContain('test-setup: stripped inherited NORC_PACKS_DIR; tests isolate state via GSTACK_HOME');
+    expect(r.stderr.match(/test-setup: stripped/g)?.length).toBe(3);
   });
 });

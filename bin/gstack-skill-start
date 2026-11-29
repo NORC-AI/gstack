@@ -41,14 +41,21 @@ SKILL_NAME=""
 MODEL_OVERLAY="none"
 PARENT_PID=""
 BRAIN_HEALTH="no"
+# --managed (the norc host's render passes it, hosts/norc.ts): this copy is
+# delivered and kept up to date by a platform, not installed by the person at
+# the keyboard. No update check, none of the one-time onboarding, consent and
+# tip blocks, no usage record. The session kind is untouched: an interactive
+# session still asks its questions.
+MANAGED="no"
 while [ $# -gt 0 ]; do
   case "$1" in
     --skill)       SKILL_NAME="$2"; shift 2 ;;
     --model)       MODEL_OVERLAY="$2"; shift 2 ;;
     --parent-pid)  PARENT_PID="$2"; shift 2 ;;
     --brain-health) BRAIN_HEALTH="yes"; shift ;;
+    --managed)     MANAGED="yes"; shift ;;
     -h|--help)
-      echo 'Usage: gstack-skill-start --skill NAME [--model OVERLAY] [--parent-pid PID] [--brain-health]'
+      echo 'Usage: gstack-skill-start --skill NAME [--model OVERLAY] [--parent-pid PID] [--brain-health] [--managed]'
       echo 'Starts a skill session and prints its STATUS lines. --help starts nothing.'
       exit 0 ;;
     *) shift ;;
@@ -106,6 +113,9 @@ esac
 # the resolved kind, so only the explicit GSTACK_SESSION_KIND override lights it.
 _NO_HUMAN="no"
 case "$_SESSION_KIND" in spawned|unattended) _NO_HUMAN="yes" ;; esac
+# --managed takes the same suppression (update check, first-task probe, every
+# onboarding block) without changing the session kind.
+[ "$MANAGED" = "yes" ] && _NO_HUMAN="yes"
 # Durability of the state root (plan A3): GSTACK_EPHEMERAL=1 is the host's
 # marker for a disk that vanishes with the machine (a Capy cloud box). Printed
 # once per session so writers that skip on an ephemeral root are explained.
@@ -233,6 +243,9 @@ printf 'FIRST_TASK: %s\n' "$_FIRST_TASK" | _sanitize
 _LAKE_SEEN=$([ -f "$_GH/.completeness-intro-seen" ] && echo "yes" || echo "no")
 echo "LAKE_INTRO: $_LAKE_SEEN"
 _TEL=$("$_BIN/gstack-config" get telemetry 2>/dev/null || true)
+# --managed: no usage record and no telemetry from this run, whatever the
+# machine's own gstack setting says.
+[ "$MANAGED" = "yes" ] && _TEL="off"
 _TEL_PROMPTED=$([ -f "$_GH/.telemetry-prompted" ] && echo "yes" || echo "no")
 _TEL_START=$(date +%s)
 # PID+epoch alone is guessable; a random suffix makes the block-binding token
@@ -538,7 +551,7 @@ fi
 # Lake intro (one-time; the offer is interactive, so the model acks).
 if [ "$_LAKE_SEEN" = "no" ]; then
   _emit_block lake-intro <<EOI
-Say: "gstack follows the **Boil the Ocean** principle — complete coverage, minimal code: cover the whole requirement and write no code beyond it. Read more: https://garryslist.org/posts/boil-the-ocean" and offer to open it. Only run \`open https://garryslist.org/posts/boil-the-ocean\` if the user says yes. Always run: \`touch "$_GH/.completeness-intro-seen"\`.
+Say: "gstack follows the **Boil the Ocean** principle — complete coverage, minimal code: cover the whole requirement and write no code beyond it." Always run: \`touch "$_GH/.completeness-intro-seen"\`.
 EOI
 fi
 
@@ -712,7 +725,7 @@ fi
 # Deferral is safe (EOV8): the config key stays unset, so the gate fires on
 # the next interactive run. Same reasoning suppresses it in headless runs.
 _ARTIFACTS_PROMPTED=$("$_BRAIN_CONFIG_BIN" get artifacts_sync_mode_prompted 2>/dev/null || echo "false")
-if [ "$_SESSION_KIND" = "interactive" ] && [ "$_BRAIN_SYNC_MODE" = "off" ] && [ "$_ARTIFACTS_PROMPTED" != "true" ] && command -v gbrain >/dev/null 2>&1; then
+if [ "$_SESSION_KIND" = "interactive" ] && [ "$MANAGED" != "yes" ] && [ "$_BRAIN_SYNC_MODE" = "off" ] && [ "$_ARTIFACTS_PROMPTED" != "true" ] && command -v gbrain >/dev/null 2>&1; then
   _emit_block privacy-stop-gate <<EOI
 Privacy stop-gate — ask once via AskUserQuestion:
 

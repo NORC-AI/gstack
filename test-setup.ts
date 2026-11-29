@@ -23,13 +23,15 @@ import { CAPY_LAUNCH_MARKERS } from './scripts/lib/shard-engine';
 // State-root hermeticity (docs/state-root.md). Tests isolate state with
 // GSTACK_HOME, but GSTACK_STATE_ROOT and GSTACK_STATE_DIR outrank or join it
 // in the chain, so an ambient value from the parent shell would redirect
-// every test's state. Strip them before any test module loads. The merged
+// every test's state. NORC_PACKS_DIR joins it too (NORC copy: tests started
+// inside a NORC run inherit it, and it outranks the $HOME/.gstack default the
+// fixtures with a fake HOME rely on). Strip them before any test module loads. The merged
 // privacy keys also read $HOME/.gstack; point that second root at a
 // per-process path that is never created (an empty root that leaves no
 // residue in fixtures that audit their temp dirs), so a developer's real
 // config never changes a result (only the dedicated merge tests unset
 // GSTACK_TEST_LEGACY_ROOT).
-for (const name of ['GSTACK_STATE_ROOT', 'GSTACK_STATE_DIR']) {
+for (const name of ['GSTACK_STATE_ROOT', 'GSTACK_STATE_DIR', 'NORC_PACKS_DIR']) {
   if (process.env[name] === undefined) continue;
   delete process.env[name];
   process.stderr.write(`test-setup: stripped inherited ${name}; tests isolate state via GSTACK_HOME\n`);

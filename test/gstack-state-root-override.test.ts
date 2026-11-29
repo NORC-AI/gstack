@@ -12,6 +12,9 @@
  *   - Only GSTACK_HOME set → bins write under HOME (existing behavior).
  *   - Neither set → falls back to $HOME/.gstack (existing behavior).
  *   - Both set → STATE_ROOT wins.
+ *   - NORC copy (CHANGES.md section 5): neither set and NORC_PACKS_DIR set (a
+ *     NORC run) → bins write under <parent of NORC_PACKS_DIR>/.gstack-state,
+ *     never under $HOME/.gstack; STATE_ROOT and GSTACK_HOME still win.
  */
 
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
@@ -50,6 +53,7 @@ function runBin(
   // Strip these from process.env so the override matrix is clean.
   if (env.GSTACK_STATE_ROOT === undefined) delete cleaned.GSTACK_STATE_ROOT;
   if (env.GSTACK_HOME === undefined) delete cleaned.GSTACK_HOME;
+  if (env.NORC_PACKS_DIR === undefined) delete cleaned.NORC_PACKS_DIR;
   const res = spawnSync(bin, args, {
     env: cleaned,
     encoding: 'utf-8',
@@ -156,5 +160,62 @@ describe('gstack-developer-profile honors GSTACK_STATE_ROOT', () => {
     expect(r.status).toBe(0);
     expect(fs.existsSync(path.join(stateRoot, 'developer-profile.json'))).toBe(true);
     expect(fs.existsSync(path.join(homeRoot, 'developer-profile.json'))).toBe(false);
+  });
+});
+
+describe('the 3 plan-tune bins in a NORC run (NORC_PACKS_DIR)', () => {
+  // homeRoot stands for the person's home, stateRoot for an explicit root;
+  // each test gets a run folder of its own.
+  let runFolder: string;
+  let packs: string;
+  let runState: string;
+
+  beforeEach(() => {
+    runFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'gstack-norc-run-'));
+    packs = path.join(runFolder, '.norc-packs');
+    runState = path.join(runFolder, '.gstack-state');
+    fs.mkdirSync(packs);
+  });
+
+  afterEach(() => {
+    fs.rmSync(runFolder, { recursive: true, force: true });
+  });
+
+  test('NORC_PACKS_DIR set, no explicit variable → all three write under <run folder>/.gstack-state, none under HOME', () => {
+    const env = { GSTACK_STATE_ROOT: undefined, GSTACK_HOME: undefined, NORC_PACKS_DIR: packs, HOME: homeRoot };
+    expect(runBin(BIN_LOG, [JSON.stringify(SAMPLE_LOG)], env).status).toBe(0);
+    const pref = runBin(BIN_PREF, ['--write', JSON.stringify({ question_id: 'norc-run-pref-test', preference: 'never-ask', source: 'plan-tune' })], env);
+    expect(pref.status).toBe(0);
+    expect(runBin(BIN_DEV, ['--read'], env).status).toBe(0);
+
+    const projectDirs = fs.readdirSync(path.join(runState, 'projects'));
+    expect(projectDirs.length).toBe(1);
+    expect(fs.existsSync(path.join(runState, 'projects', projectDirs[0], 'question-log.jsonl'))).toBe(true);
+    const prefs = JSON.parse(fs.readFileSync(path.join(runState, 'projects', projectDirs[0], 'question-preferences.json'), 'utf-8'));
+    expect(prefs['norc-run-pref-test']).toBe('never-ask');
+    expect(fs.existsSync(path.join(runState, 'developer-profile.json'))).toBe(true);
+    // The person's home and the (read-only, in a real run) packs folder stay empty.
+    expect(fs.readdirSync(homeRoot)).toEqual([]);
+    expect(fs.readdirSync(packs)).toEqual([]);
+  });
+
+  test('STATE_ROOT wins over NORC_PACKS_DIR', () => {
+    const r = runBin(BIN_LOG, [JSON.stringify(SAMPLE_LOG)], {
+      GSTACK_STATE_ROOT: stateRoot, GSTACK_HOME: undefined, NORC_PACKS_DIR: packs, HOME: homeRoot,
+    });
+    expect(r.status).toBe(0);
+    expect(fs.readdirSync(path.join(stateRoot, 'projects')).length).toBe(1);
+    expect(fs.existsSync(runState)).toBe(false);
+    expect(fs.readdirSync(homeRoot)).toEqual([]);
+  });
+
+  test('GSTACK_HOME wins over NORC_PACKS_DIR', () => {
+    const r = runBin(BIN_DEV, ['--read'], {
+      GSTACK_STATE_ROOT: undefined, GSTACK_HOME: stateRoot, NORC_PACKS_DIR: packs, HOME: homeRoot,
+    });
+    expect(r.status).toBe(0);
+    expect(fs.existsSync(path.join(stateRoot, 'developer-profile.json'))).toBe(true);
+    expect(fs.existsSync(runState)).toBe(false);
+    expect(fs.readdirSync(homeRoot)).toEqual([]);
   });
 });

@@ -1,3 +1,7 @@
+> **This is NORC's changed copy of gstack.** Upstream: <https://github.com/garrytan/gstack> (MIT). What changed and
+> why: [CHANGES.md](CHANGES.md). It is not made, reviewed or endorsed by gstack's author or by Y Combinator; the
+> text below is upstream's README, unchanged.
+
 # gstack
 
 gstack turns Claude Code (and other coding agents) into a virtual engineering team: a CEO who rethinks the product, an eng manager who locks architecture, a designer who catches AI slop, a reviewer who finds production bugs, a QA lead who opens a real browser, a security officer who runs OWASP + STRIDE audits, and a release engineer who ships the PR. All slash commands, all Markdown, all free, MIT license.

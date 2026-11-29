@@ -3,6 +3,8 @@
  * two owners of the one state-root chain. Every row runs through both with an
  * empty PATH (the bash twin must use builtins only — hooks call it on every
  * tool use) and must produce byte-identical roots and config readings.
+ * The NORC copy adds one slot, a NORC run (NORC_PACKS_DIR), after the three
+ * explicit variables and before plugin data: its rows are at the end.
  */
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
 import { spawnSync } from 'child_process';
@@ -42,6 +44,8 @@ function tsEnv(row: Row, childHome: string): Record<string, string> {
 }
 
 const A = '/state/a', B = '/state/b', C = '/state/c';
+// A NORC run: the runner exports the run's packs folder; state goes beside it.
+const PACKS = '/runs/42/.norc-packs', RUN_STATE = '/runs/42/.gstack-state';
 const rootRows: Row[] = [
   { name: 'nothing set, HOME set', env: { HOME: '/home/u' } },
   { name: 'GSTACK_STATE_ROOT alone', env: { HOME: '/home/u', GSTACK_STATE_ROOT: A } },
@@ -67,6 +71,28 @@ const rootRows: Row[] = [
   { name: 'Windows: HOME wins over USERPROFILE', env: { HOME: '/c/Users/h', USERPROFILE: 'C:/Users/u' }, win: true },
   { name: 'Windows: nothing set', env: {}, win: true },
   { name: 'Windows: GSTACK_HOME backslash path', env: { GSTACK_HOME: 'C:\\gstack\\state', USERPROFILE: 'C:/Users/u' }, win: true },
+  { name: 'NORC_PACKS_DIR alone', env: { HOME: '/home/u', NORC_PACKS_DIR: PACKS } },
+  { name: 'NORC_PACKS_DIR without HOME', env: { NORC_PACKS_DIR: PACKS } },
+  { name: 'GSTACK_STATE_ROOT beats NORC_PACKS_DIR', env: { HOME: '/home/u', GSTACK_STATE_ROOT: A, NORC_PACKS_DIR: PACKS } },
+  { name: 'GSTACK_HOME beats NORC_PACKS_DIR', env: { HOME: '/home/u', GSTACK_HOME: B, NORC_PACKS_DIR: PACKS } },
+  { name: 'GSTACK_STATE_DIR beats NORC_PACKS_DIR', env: { HOME: '/home/u', GSTACK_STATE_DIR: C, NORC_PACKS_DIR: PACKS } },
+  { name: 'a relative GSTACK_STATE_ROOT still beats NORC_PACKS_DIR', env: { HOME: '/home/u', GSTACK_STATE_ROOT: '.gstack-state', NORC_PACKS_DIR: PACKS } },
+  { name: 'NORC_PACKS_DIR beats gstack plugin data', env: { HOME: '/home/u', NORC_PACKS_DIR: PACKS, CLAUDE_PLUGIN_DATA: '/plug', CLAUDE_PLUGIN_ROOT: '/plugins/gstack' } },
+  { name: 'empty NORC_PACKS_DIR counts as unset', env: { HOME: '/home/u', NORC_PACKS_DIR: '' } },
+  { name: 'empty NORC_PACKS_DIR falls to gstack plugin data', env: { HOME: '/home/u', NORC_PACKS_DIR: '', CLAUDE_PLUGIN_DATA: '/plug', CLAUDE_PLUGIN_ROOT: '/plugins/gstack' } },
+  { name: 'empty explicit variables fall to NORC_PACKS_DIR', env: { HOME: '/home/u', GSTACK_STATE_ROOT: '', GSTACK_HOME: '', GSTACK_STATE_DIR: '', NORC_PACKS_DIR: PACKS } },
+  { name: 'NORC_PACKS_DIR with one trailing slash', env: { HOME: '/home/u', NORC_PACKS_DIR: `${PACKS}/` } },
+  { name: 'NORC_PACKS_DIR with several trailing slashes', env: { HOME: '/home/u', NORC_PACKS_DIR: `${PACKS}///` } },
+  { name: 'NORC_PACKS_DIR directly under /', env: { HOME: '/home/u', NORC_PACKS_DIR: '/packs' } },
+  { name: 'NORC_PACKS_DIR is /', env: { HOME: '/home/u', NORC_PACKS_DIR: '/' } },
+  { name: 'NORC_PACKS_DIR is //', env: { HOME: '/home/u', NORC_PACKS_DIR: '//' } },
+  { name: 'NORC_PACKS_DIR with no slash', env: { HOME: '/home/u', NORC_PACKS_DIR: '.norc-packs' } },
+  { name: 'NORC_PACKS_DIR with no slash but a trailing one', env: { HOME: '/home/u', NORC_PACKS_DIR: '.norc-packs/' } },
+  { name: 'NORC_PACKS_DIR relative', env: { HOME: '/home/u', NORC_PACKS_DIR: 'run/.norc-packs' } },
+  { name: 'NORC_PACKS_DIR with spaces and newlines', env: { HOME: '/home/u', NORC_PACKS_DIR: '/runs/with space\n/.norc-packs\n' } },
+  { name: 'NORC_PACKS_DIR whose parent ends in a newline', env: { HOME: '/home/u', NORC_PACKS_DIR: '/runs/42\n/.norc-packs' } },
+  { name: 'Windows: NORC_PACKS_DIR with forward slashes', env: { NORC_PACKS_DIR: 'C:/runs/42/.norc-packs', USERPROFILE: 'C:/Users/u' }, win: true },
+  { name: 'Windows: NORC_PACKS_DIR backslash path', env: { NORC_PACKS_DIR: 'C:\\runs\\42\\.norc-packs', USERPROFILE: 'C:/Users/u' }, win: true },
 ];
 
 describe('state root parity (bash twin vs lib/state-root.ts)', () => {
@@ -77,20 +103,55 @@ describe('state root parity (bash twin vs lib/state-root.ts)', () => {
     });
   }
 
-  test('precedence is GSTACK_STATE_ROOT, GSTACK_HOME, GSTACK_STATE_DIR, gstack plugin data, $HOME/.gstack, .gstack', () => {
-    const base = { HOME: '/home/u', CLAUDE_PLUGIN_DATA: '/plug', CLAUDE_PLUGIN_ROOT: '/x/gstack' };
+  test('precedence is GSTACK_STATE_ROOT, GSTACK_HOME, GSTACK_STATE_DIR, a NORC run, gstack plugin data, $HOME/.gstack, .gstack', () => {
+    const plugin = { HOME: '/home/u', CLAUDE_PLUGIN_DATA: '/plug', CLAUDE_PLUGIN_ROOT: '/x/gstack' };
+    const base = { ...plugin, NORC_PACKS_DIR: PACKS };
     expect(resolveStateRoot({ ...base, GSTACK_STATE_ROOT: A, GSTACK_HOME: B, GSTACK_STATE_DIR: C }, 'linux')).toBe(A);
     expect(resolveStateRoot({ ...base, GSTACK_HOME: B, GSTACK_STATE_DIR: C }, 'linux')).toBe(B);
     expect(resolveStateRoot({ ...base, GSTACK_STATE_DIR: C }, 'linux')).toBe(C);
-    expect(resolveStateRoot(base, 'linux')).toBe('/plug');
+    expect(resolveStateRoot(base, 'linux')).toBe(RUN_STATE);
+    expect(resolveStateRoot(plugin, 'linux')).toBe('/plug');
     expect(resolveStateRoot({ HOME: '/home/u' }, 'linux')).toBe('/home/u/.gstack');
     expect(resolveStateRoot({}, 'linux')).toBe('.gstack');
+  });
+
+  // The NORC copy's slot (CHANGES.md section 5). The rows above only say the
+  // twins agree; these say what both must answer.
+  test('a NORC run keeps state in <parent of NORC_PACKS_DIR>/.gstack-state, in both twins', () => {
+    const expected: Array<[string, string]> = [
+      [PACKS, RUN_STATE],
+      [`${PACKS}/`, RUN_STATE],
+      [`${PACKS}///`, RUN_STATE],
+      ['/run with space/.norc-packs', '/run with space/.gstack-state'],
+      ['/packs', '/.gstack-state'],
+      ['/', '/.gstack-state'],
+      ['run/.norc-packs', 'run/.gstack-state'],
+      ['.norc-packs', '.gstack-state'],
+    ];
+    for (const [packs, root] of expected) {
+      const row: Row = { name: `NORC_PACKS_DIR=${packs}`, env: { HOME: '/home/u', NORC_PACKS_DIR: packs } };
+      expect(`${packs} -> ${resolveStateRoot(row.env, 'linux')}`).toBe(`${packs} -> ${root}`);
+      expect(`${packs} -> ${bashEval(row, 'gstack_state_root; printf x').out.replace(/x$/, '')}`).toBe(`${packs} -> ${root}`);
+      const selected = bashEval(row, 'gstack_state_root_select; printf %s "$_gstack_sr_var"').out;
+      expect(selected).toBe('NORC_PACKS_DIR');
+    }
+  });
+
+  test('a NORC run never resolves to the home default, and an explicit variable still moves it', () => {
+    const env = { HOME: '/home/u', NORC_PACKS_DIR: PACKS };
+    expect(resolveStateRoot(env, 'linux')).not.toContain('/home/u');
+    expect(bashEval({ name: 'norc', env }, 'gstack_state_root; printf x').out).toBe(`${RUN_STATE}x`);
+    for (const name of ['GSTACK_STATE_ROOT', 'GSTACK_HOME', 'GSTACK_STATE_DIR']) {
+      const moved = { ...env, [name]: A };
+      expect(resolveStateRoot(moved, 'linux')).toBe(A);
+      expect(bashEval({ name, env: moved }, 'gstack_state_root_select; printf %s "$_gstack_sr_root|$_gstack_sr_var"').out).toBe(`${A}|${name}`);
+    }
   });
 });
 
 describe('config key parity (gstack_read_config_key vs readConfigKey)', () => {
   let tmp: string;
-  let resolved: string, home: string, legacyOverride: string;
+  let resolved: string, home: string, legacyOverride: string, norcPacks: string;
 
   beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gstack-cfg-parity-'));
@@ -120,6 +181,9 @@ describe('config key parity (gstack_read_config_key vs readConfigKey)', () => {
       'only_legacy: yes',
     ].join('\n'));
     fs.writeFileSync(path.join(legacyOverride, 'config.yaml'), 'telemetry: off\nupdate_check: false');
+    norcPacks = path.join(tmp, 'run', '.norc-packs').replace(/\\/g, '/');
+    fs.mkdirSync(path.join(tmp, 'run', '.gstack-state'), { recursive: true });
+    fs.copyFileSync(path.join(resolved, 'config.yaml'), path.join(tmp, 'run', '.gstack-state', 'config.yaml'));
   });
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -132,6 +196,10 @@ describe('config key parity (gstack_read_config_key vs readConfigKey)', () => {
       { name: 'resolved is the default root', env: { HOME: home } },
       { name: 'no HOME', env: { GSTACK_HOME: resolved } },
       { name: 'Windows USERPROFILE home', env: { USERPROFILE: home, GSTACK_HOME: resolved }, win: true },
+      // A NORC run: the resolved root is <parent of NORC_PACKS_DIR>/.gstack-state;
+      // merged privacy keys are still read from $HOME/.gstack.
+      { name: 'NORC run + real home', env: { HOME: home, NORC_PACKS_DIR: norcPacks } },
+      { name: 'NORC run, no HOME', env: { NORC_PACKS_DIR: norcPacks } },
     ];
     for (const row of envs) {
       for (const key of keys) {
@@ -155,5 +223,15 @@ describe('config key parity (gstack_read_config_key vs readConfigKey)', () => {
     const overridden = { ...env, GSTACK_TEST_LEGACY_ROOT: legacyOverride };
     expect(readConfigKey('telemetry', overridden, 'linux')).toBe('off');
     expect(readConfigKey('codex_reviews', overridden, 'linux')).toBe('enabled');
+  });
+
+  test('a NORC run reads its own root, and merged privacy keys from $HOME/.gstack too', () => {
+    const env = { HOME: home, NORC_PACKS_DIR: norcPacks };
+    expect(resolveStateRoot(env, 'linux')).toBe(`${path.dirname(norcPacks)}/.gstack-state`);
+    expect(readConfigKey('telemetry', env, 'linux')).toBe('anonymous');
+    expect(readConfigKey('codex_reviews', env, 'linux')).toBe('disabled');
+    expect(readConfigKey('proactive', env, 'linux')).toBe('false');
+    expect(readConfigKey('founder_resources', env, 'linux')).toBe('true');
+    expect(readConfigKey('only_legacy', env, 'linux')).toBeNull();
   });
 });

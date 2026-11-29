@@ -3,7 +3,9 @@
 gstack keeps everything it remembers — config, analytics, sessions, projects,
 learnings, review logs, the egress ledger, the trust-policy store, hook error
 logs — under one directory, the **state root**. By default that is
-`~/.gstack`. Set `GSTACK_HOME` to put it somewhere else.
+`~/.gstack`. Set `GSTACK_HOME` to put it somewhere else. In a NORC run it is
+the run's own `.gstack-state` folder, with nothing to set (see
+[NORC runs](#norc-runs)).
 
 One rule picks the root, and every gstack script, hook and skill uses it. The
 rule lives in two owner files that a parity test keeps identical:
@@ -19,9 +21,10 @@ as unset.
 | 1 | `GSTACK_STATE_ROOT` | `gstack-paths`' own output. It is also honored as input, so re-reading it in the same environment returns the same root. Do not set it by hand. |
 | 2 | `GSTACK_HOME` | **The one variable to set** when you want your state somewhere other than `~/.gstack`. |
 | 3 | `GSTACK_STATE_DIR` | Legacy alias, honored for compatibility. |
-| 4 | `CLAUDE_PLUGIN_DATA` | Only when `CLAUDE_PLUGIN_ROOT` contains `gstack` (any case), so another plugin's data directory never captures gstack state. |
-| 5 | `$HOME/.gstack` | The default. On Windows shells, `USERPROFILE` stands in when `HOME` is unset. |
-| 6 | `.gstack` | Last resort when there is no home directory at all (some containers). |
+| 4 | `NORC_PACKS_DIR` | A NORC run (added by the NORC copy). The root is not the variable's value but `<its parent>/.gstack-state`: see [NORC runs](#norc-runs). Never set it by hand. |
+| 5 | `CLAUDE_PLUGIN_DATA` | Only when `CLAUDE_PLUGIN_ROOT` contains `gstack` (any case), so another plugin's data directory never captures gstack state. |
+| 6 | `$HOME/.gstack` | The default. On Windows shells, `USERPROFILE` stands in when `HOME` is unset. |
+| 7 | `.gstack` | Last resort when there is no home directory at all (some containers). |
 
 ## See which root is in use
 
@@ -37,6 +40,7 @@ chain (first non-empty wins):
   GSTACK_STATE_ROOT    unset
   GSTACK_HOME          /home/you/work-state  selected
   GSTACK_STATE_DIR     unset
+  NORC_PACKS_DIR       unset
   CLAUDE_PLUGIN_DATA   unset
   default              /home/you/.gstack  ignored
 default root /home/you/.gstack also holds gstack state: yes
@@ -51,6 +55,52 @@ docs: https://github.com/garrytan/gstack/blob/main/docs/state-root.md
 `--explain` only reads; it writes nothing and exits 0. `gstack-config list`
 also prints a one-line note when `GSTACK_STATE_ROOT`, `GSTACK_HOME` and
 `GSTACK_STATE_DIR` name different directories.
+
+## NORC runs
+
+This section is the NORC copy's (see `CHANGES.md`). In a NORC run the agent is
+Claude Code started by NORC's runner, and this copy of gstack is delivered
+**read-only** at `<run folder>/.norc-packs/gstack`. The runner exports
+`NORC_PACKS_DIR=<run folder>/.norc-packs`, an absolute path.
+
+When none of `GSTACK_STATE_ROOT`, `GSTACK_HOME` and `GSTACK_STATE_DIR` is set
+and `NORC_PACKS_DIR` is non-empty, the state root is
+
+```
+<parent of NORC_PACKS_DIR>/.gstack-state
+```
+
+that is `${NORC_PACKS_DIR%/*}/.gstack-state`: the run's own folder. Nothing has
+to be set from outside, and two things cannot happen:
+
+- state written into the person's own `~/.gstack` (the default root), which a
+  NORC run must never touch;
+- state resolved against the current directory. A relative root such as
+  `GSTACK_STATE_ROOT=.gstack-state` lands inside the read-only copy as soon as a
+  command runs after `cd .norc-packs/gstack`, and fails with
+  `mkdir: .gstack-state: Permission denied`.
+
+The three explicit variables still win, so a run that wants its state elsewhere
+sets `GSTACK_HOME` to an absolute path. Trailing slashes on `NORC_PACKS_DIR` are
+dropped before its parent is taken. A value with no `/` in it has the current
+directory as its parent and gives the relative root `.gstack-state`; the runner
+never exports one.
+
+The merged privacy keys are still **read** from `~/.gstack/config.yaml`
+([below](#privacy-settings-never-get-looser-when-the-root-moves)); nothing is
+written there. `gstack-paths --explain` in a run starts with:
+
+```
+state root: /runs/42/.gstack-state (selected by NORC_PACKS_DIR)
+chain (first non-empty wins):
+  GSTACK_STATE_ROOT    unset
+  GSTACK_HOME          unset
+  GSTACK_STATE_DIR     unset
+  NORC_PACKS_DIR       /runs/42/.norc-packs  selected
+  CLAUDE_PLUGIN_DATA   unset
+  default              /home/you/.gstack  ignored
+default root /home/you/.gstack also holds gstack state: no
+```
 
 ## Move your state
 

@@ -4,11 +4,18 @@
 # Sourced, never executed: bin/gstack-paths and the careful/freeze hooks source
 # it; other executables run `eval "$(<their dir>/gstack-paths)"` plus the
 # `: "${GSTACK_STATE_ROOT:?...}"` guard. Chain: GSTACK_STATE_ROOT → GSTACK_HOME →
-# GSTACK_STATE_DIR → CLAUDE_PLUGIN_DATA (only when CLAUDE_PLUGIN_ROOT contains
-# "gstack") → $HOME/.gstack → .gstack. Bash builtins only (bash 3.2, no
+# GSTACK_STATE_DIR → NORC_PACKS_DIR (a NORC run: <its parent>/.gstack-state) →
+# CLAUDE_PLUGIN_DATA (only when CLAUDE_PLUGIN_ROOT contains "gstack") →
+# $HOME/.gstack → .gstack. Bash builtins only (bash 3.2, no
 # subprocess): hooks run it on every tool call. Enforced by
 # test/state-root-ratchet.test.ts. Generalizes careful/bin/hook-extract.sh's
 # former gstack_hook_state_root. Docs: docs/state-root.md.
+#
+# The NORC_PACKS_DIR slot is the NORC copy's (CHANGES.md section 5). NORC's
+# runner exports NORC_PACKS_DIR=<run folder>/.norc-packs, an absolute path, and
+# delivers this copy read-only under it. With no explicit variable set, state
+# then lives in <run folder>/.gstack-state: the run's own folder, never the
+# read-only copy and never the person's ~/.gstack.
 
 # _gstack_user_home — HOME, or USERPROFILE on Windows shells when HOME is unset.
 _gstack_user_home() {
@@ -30,6 +37,18 @@ gstack_state_root_select() {
     _gstack_sr_root="$GSTACK_HOME"; _gstack_sr_var="GSTACK_HOME"
   elif [ -n "${GSTACK_STATE_DIR:-}" ]; then
     _gstack_sr_root="$GSTACK_STATE_DIR"; _gstack_sr_var="GSTACK_STATE_DIR"
+  elif [ -n "${NORC_PACKS_DIR:-}" ]; then
+    # <parent of NORC_PACKS_DIR>/.gstack-state, i.e. ${NORC_PACKS_DIR%/*}/.gstack-state
+    # for the absolute path the runner exports. Trailing slashes are dropped
+    # first, so the root never lands inside the packs folder itself.
+    _gstack_sr_root="$NORC_PACKS_DIR"; _gstack_sr_var="NORC_PACKS_DIR"
+    while :; do
+      case "$_gstack_sr_root" in ?*/) _gstack_sr_root="${_gstack_sr_root%/}" ;; *) break ;; esac
+    done
+    case "$_gstack_sr_root" in
+      */*) _gstack_sr_root="${_gstack_sr_root%/*}/.gstack-state" ;;
+      *) _gstack_sr_root=".gstack-state" ;;
+    esac
   else
     _gstack_sr_root=""
     if [ -n "${CLAUDE_PLUGIN_DATA:-}" ]; then

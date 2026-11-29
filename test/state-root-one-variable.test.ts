@@ -4,6 +4,10 @@
  * config, egress ledger, trust-policy store, telemetry and analytics log, hook
  * error log, and the root uninstall reports all resolve under that directory,
  * and nothing lands in $HOME/.gstack.
+ *
+ * The NORC copy adds a fourth case (CHANGES.md section 5): with only
+ * NORC_PACKS_DIR=<run folder>/.norc-packs, as NORC's runner exports it, every
+ * store resolves under <run folder>/.gstack-state, which no one created first.
  */
 import { describe, test, expect } from 'bun:test';
 import { spawnSync } from 'child_process';
@@ -15,19 +19,23 @@ import { resolveStateRoot } from '../lib/state-root';
 const ROOT = path.resolve(import.meta.dir, '..');
 const BIN = path.join(ROOT, 'bin');
 
-for (const variable of ['GSTACK_HOME', 'GSTACK_STATE_ROOT', 'GSTACK_STATE_DIR'] as const) {
+for (const variable of ['GSTACK_HOME', 'GSTACK_STATE_ROOT', 'GSTACK_STATE_DIR', 'NORC_PACKS_DIR'] as const) {
   describe(`only ${variable} set`, () => {
-    test('every store resolves under it', () => {
+    test(variable === 'NORC_PACKS_DIR' ? 'every store resolves under <its parent>/.gstack-state' : 'every store resolves under it', () => {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gstack-one-var-'));
       try {
-        const root = path.join(tmp, 'root');
+        // A NORC run names the packs folder, not the root: the root is the
+        // sibling .gstack-state, and gstack creates it on first write.
+        const norc = variable === 'NORC_PACKS_DIR';
+        const value = norc ? path.join(tmp, 'run', '.norc-packs') : path.join(tmp, 'root');
+        const root = norc ? path.join(tmp, 'run', '.gstack-state') : value;
         const home = path.join(tmp, 'home');
         const cwd = path.join(tmp, 'cwd');
-        for (const d of [root, home, cwd]) fs.mkdirSync(d, { recursive: true });
+        for (const d of [value, home, cwd]) fs.mkdirSync(d, { recursive: true });
         const env: Record<string, string> = {
           ...(process.env as Record<string, string>),
-          HOME: home, GSTACK_HOME: '', GSTACK_STATE_ROOT: '', GSTACK_STATE_DIR: '', CLAUDE_PLUGIN_DATA: '',
-          GSTACK_TEST_LEGACY_ROOT: '', [variable]: root,
+          HOME: home, GSTACK_HOME: '', GSTACK_STATE_ROOT: '', GSTACK_STATE_DIR: '', NORC_PACKS_DIR: '', CLAUDE_PLUGIN_DATA: '',
+          GSTACK_TEST_LEGACY_ROOT: '', [variable]: value,
         };
         expect(resolveStateRoot(env)).toBe(root);
         const run = (cmd: string, args: string[], input?: string) =>
@@ -55,11 +63,13 @@ for (const variable of ['GSTACK_HOME', 'GSTACK_STATE_ROOT', 'GSTACK_STATE_DIR'] 
         fs.mkdirSync(path.dirname(skillsGstack), { recursive: true });
         const un = run('bash', [path.join(BIN, 'gstack-uninstall'), '--force']);
         expect(un.status).toBe(0);
-        expect(un.stderr).toContain(`left in place: ${root} (selected by ${variable}=${root})`);
+        expect(un.stderr).toContain(`left in place: ${root} (selected by ${variable}=${value})`);
         expect(un.stderr).toContain(`fix: after checking it, remove it with rm -rf -- '${root}'`);
         expect(fs.existsSync(path.join(root, 'config.yaml'))).toBe(true);
 
         expect(fs.existsSync(path.join(home, '.gstack'))).toBe(false);
+        // A NORC run: nothing is written into the packs folder (read-only in a real run).
+        if (norc) expect(fs.readdirSync(value)).toEqual([]);
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }

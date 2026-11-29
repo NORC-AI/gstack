@@ -1,5 +1,6 @@
 <!-- AUTO-GENERATED from phase-2b-builder-brainstorm.md.tmpl — do not edit directly -->
-<!-- Regenerate: bun run gen:skill-docs -->
+<!-- Regenerate: bun run gen:skill-docs --host norc -->
+<!-- Changed from upstream gstack for NORC (paths, switched-off blocks, removed pitch): see CHANGES.md -->
 ### Operating Principles
 
 1. **Delight is the currency** — what makes someone say "whoa"?

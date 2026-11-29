@@ -66,6 +66,8 @@ interface RenderOptions {
   explainLevel: 'default' | 'terse';
   gbrainDetected: boolean;
   planMode: boolean;
+  /** `from` strings of a renderAs host's rewrites that matched somewhere in this run. */
+  rewriteHits: Set<string>;
 }
 
 export interface GeneratedArtifact {
@@ -584,6 +586,44 @@ function extractHookSafetyProse(tmplContent: string, hostConfig: HostConfig): st
 const GENERATED_HEADER = `<!-- AUTO-GENERATED from {{SOURCE}} — do not edit directly -->\n<!-- Regenerate: bun run gen:skill-docs -->\n`;
 
 /**
+ * A host with `generation.renderAs` (hosts/norc.ts) is another host's render,
+ * in that host's output location, with this host's suppressed resolvers and
+ * path/tool rewrites applied on top. `base` is the host whose content and
+ * output paths are used; `variant` is the delivering host's config, or null.
+ */
+function renderBase(host: Host): { base: Host; config: HostConfig; variant: HostConfig | null } {
+  const own = getHostConfig(host);
+  const baseName = own.generation.renderAs;
+  if (!baseName) return { base: host, config: own, variant: null };
+  const baseConfig = getHostConfig(baseName);
+  return {
+    base: baseName as Host,
+    config: { ...baseConfig, suppressedResolvers: [...(baseConfig.suppressedResolvers ?? []), ...(own.suppressedResolvers ?? [])] },
+    variant: own,
+  };
+}
+
+/**
+ * A renderAs host's own rewrites, in applyHostRewrites' order, recording each
+ * `from` that matched: one that matches nowhere in the host's render is a
+ * generation error (runGeneration), so a reworded upstream line cannot drop a
+ * rewrite in silence.
+ */
+function applyVariantRewrites(content: string, variant: HostConfig, options: RenderOptions): string {
+  let result = content;
+  const steps: Array<[string, string]> = [
+    ...variant.pathRewrites.map(r => [r.from, r.to] as [string, string]),
+    ...Object.entries(variant.toolRewrites ?? {}),
+  ];
+  for (const [from, to] of steps) {
+    if (!result.includes(from)) continue;
+    options.rewriteHits.add(from);
+    result = result.replaceAll(from, to);
+  }
+  return result;
+}
+
+/**
  * Apply a host's configured path + tool rewrites. Extracted so both SKILL.md
  * (via processExternalHost) and section files (via processSectionTemplate) get
  * identical per-host treatment — a section's cross-references must rewrite the
@@ -759,14 +799,18 @@ function processExternalHost(
 }
 
 /** sections/preamble.md: the shared preamble with the same host rewrites as a section file. */
-function renderSharedPreamble(ctx: TemplateContext, hostConfig: HostConfig, options: RenderOptions): string {
+function renderSharedPreamble(ctx: TemplateContext, hostConfig: HostConfig, options: RenderOptions, variant: HostConfig | null = null): string {
   let content = generateSharedPreambleFile(ctx);
   content = ctx.host === 'claude' ? rewriteSectionBase(content, options.contentLinkRoot) : applyHostRewrites(content, hostConfig);
   content = rewriteInstallRoot(insertRuntimePreludes(rewriteCarvedSectionRefs(content, ctx), ctx), hostConfig, options.installRoot);
-  return GENERATED_HEADER.replace('{{SOURCE}}', 'scripts/resolvers/preamble-hoist.ts') + content;
+  content = GENERATED_HEADER.replace('{{SOURCE}}', 'scripts/resolvers/preamble-hoist.ts') + content;
+  return variant ? applyVariantRewrites(content, variant, options) : content;
 }
 
-function processTemplate(tmplPath: string, host: Host, options: RenderOptions): { outputPath: string; content: string; symlinkLoop?: boolean; metadata?: { outputPath: string; content: string }; preamble?: { outputPath: string; content: string } } {
+function processTemplate(tmplPath: string, deliveredHost: Host, options: RenderOptions): { outputPath: string; content: string; symlinkLoop?: boolean; metadata?: { outputPath: string; content: string }; preamble?: { outputPath: string; content: string } } {
+  // A renderAs host (norc) renders as its base host from here on; its own
+  // rewrites are applied last, below.
+  const { base: host, config: currentHostConfig, variant } = renderBase(deliveredHost);
   // Normalize to LF at the entry point. Templates may have CRLF on disk when
   // checked out on Windows with core.autocrlf=true. Downstream regexes
   // (processVoiceTriggers, transformFrontmatter) hardcode \n, so without
@@ -793,7 +837,6 @@ function processTemplate(tmplPath: string, host: Host, options: RenderOptions): 
   // run-tests/ with name: test), the frontmatter name wins.
   const { name: extractedName, description: extractedDescription } = extractNameAndDescription(tmplContent);
 
-  const currentHostConfig = getHostConfig(host);
   const ctx = buildContext(tmplContent, tmplPath, host, options);
   const skillName = ctx.skillName;
 
@@ -843,9 +886,10 @@ function processTemplate(tmplPath: string, host: Host, options: RenderOptions): 
   if (host === 'claude') content = rewriteSectionBase(content, options.contentLinkRoot);
   if (skillDir === '' || skillDir === '.') content = omitDisabledSkills(content, options.disabledSkills);
   content = rewriteInstallRoot(insertRuntimePreludes(rewriteCarvedSectionRefs(content, ctx), ctx), currentHostConfig, options.installRoot);
+  if (variant) content = applyVariantRewrites(content, variant, options);
 
   const preamble = hoistsPreamble(ctx) && tmplContent.includes('{{PREAMBLE}}') && !effectiveSuppressedResolvers(currentHostConfig, options).has('PREAMBLE')
-    ? { outputPath: path.join(path.dirname(outputPath), 'sections', SHARED_PREAMBLE_FILE), content: renderSharedPreamble(ctx, currentHostConfig, options) }
+    ? { outputPath: path.join(path.dirname(outputPath), 'sections', SHARED_PREAMBLE_FILE), content: renderSharedPreamble(ctx, currentHostConfig, options, variant) }
     : undefined;
   return { outputPath, content, symlinkLoop, metadata, preamble };
 }
@@ -875,12 +919,12 @@ export function renderAutoplanDriver(options: RenderOptions): string {
 function processSectionTemplate(
   sectionTmplPath: string,
   skillDir: string,
-  host: Host,
+  deliveredHost: Host,
   options: RenderOptions,
 ): { outputPath: string; content: string } {
   const tmplContent = fs.readFileSync(sectionTmplPath, 'utf-8');
   const relTmplPath = path.relative(ROOT, sectionTmplPath);
-  const hostConfig = getHostConfig(host);
+  const { base: host, config: hostConfig, variant } = renderBase(deliveredHost);
 
   // Read the owning SKILL.md.tmpl so the section inherits the parent's name +
   // tier + benefits-from (TemplateContext parity). Fall back to the dir name.
@@ -904,6 +948,7 @@ function processSectionTemplate(
 
   // Plain generated header (no frontmatter to insert after).
   content = GENERATED_HEADER.replace('{{SOURCE}}', path.basename(sectionTmplPath)) + content;
+  if (variant) content = applyVariantRewrites(content, variant, options);
 
   const fileName = path.basename(sectionTmplPath).replace(/\.tmpl$/, '');
   let outputPath: string;
@@ -940,8 +985,12 @@ export async function runGeneration(settings: GenerationOptions = {}): Promise<G
     explainLevel: settings.explainLevel ?? 'default',
     gbrainDetected: loadGbrainOverride(settings.respectDetection ?? false),
     planMode: settings.planMode ?? true,
+    rewriteHits: new Set<string>(),
   };
-  const hosts = settings.host === 'all' ? ALL_HOST_NAMES as Host[] : [settings.host ?? 'claude'];
+  // A renderAs host writes its base host's files, so `all` never includes one.
+  const hosts = settings.host === 'all'
+    ? (ALL_HOST_NAMES as Host[]).filter(h => !getHostConfig(h).generation.renderAs)
+    : [settings.host ?? 'claude'];
   const log = settings.log ?? (() => {});
   const artifacts: GeneratedArtifact[] = [];
   const diagnostics: GenerationDiagnostic[] = [];
@@ -1031,10 +1080,20 @@ export async function runGeneration(settings: GenerationOptions = {}): Promise<G
       }
 
       for (const section of sections) {
-        if (!includesSkill(hostConfig, section.skillDir) || !usesLazySections(host, section.skillDir)) continue;
+        if (!includesSkill(hostConfig, section.skillDir) || !usesLazySections(renderBase(host).base, section.skillDir)) continue;
         const result = processSectionTemplate(path.join(ROOT, section.tmpl), section.skillDir, host, options);
         emit(result.outputPath, result.content, 'section', host);
         tokenBudget.push({ skill: rel(result.outputPath), lines: result.content.split('\n').length, tokens: Math.round(result.content.length / 4) });
+      }
+
+      // A renderAs host's rewrites are literal: each must still find its text.
+      if (hostConfig.generation.renderAs) {
+        const declared = [...hostConfig.pathRewrites.map(r => r.from), ...Object.keys(hostConfig.toolRewrites ?? {})];
+        for (const from of declared) {
+          if (!options.rewriteHits.has(from)) {
+            diagnostics.push({ kind: 'error', host, message: `hosts/${host}.ts rewrite matched nothing in the ${host} render: ${JSON.stringify(from)}` });
+          }
+        }
       }
 
       // Claude owns these catalog-derived runtime assets. Use the same host

@@ -13,6 +13,7 @@
 #
 # Chains:
 #   GSTACK_STATE_ROOT: GSTACK_STATE_ROOT -> GSTACK_HOME -> GSTACK_STATE_DIR
+#                      -> NORC_PACKS_DIR (a NORC run: <its parent>/.gstack-state)
 #                      -> CLAUDE_PLUGIN_DATA (only when CLAUDE_PLUGIN_ROOT=*gstack*)
 #                      -> $HOME/.gstack -> .gstack
 #                      (one rule, owned by bin/gstack-state-root.sh; set GSTACK_HOME
@@ -62,7 +63,7 @@ if [ "${1:-}" = "--explain" ]; then
   echo "state root: $_state_root (selected by $_gstack_sr_var)"
   echo "chain (first non-empty wins):"
   _gstack_sel_seen=0
-  for _v in GSTACK_STATE_ROOT GSTACK_HOME GSTACK_STATE_DIR CLAUDE_PLUGIN_DATA; do
+  for _v in GSTACK_STATE_ROOT GSTACK_HOME GSTACK_STATE_DIR NORC_PACKS_DIR CLAUDE_PLUGIN_DATA; do
     eval "_val=\${$_v:-}"
     if [ -z "$_val" ]; then
       printf '  %-20s unset\n' "$_v"
