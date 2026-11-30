@@ -930,6 +930,13 @@ Subcommands:
 
 async function main(): Promise<number> {
   const { cmd, positional, flags } = parseArgs(process.argv);
+  // NORC copy (CHANGES.md section 6): in a NORC run there is no "Brain Context". It would run the machine
+  // owner's own gbrain and print their profile and notes into somebody else's project. `get` answers as it does
+  // for a cache that was never filled; everything else does nothing.
+  if (process.env.NORC_PACKS_DIR) {
+    if (cmd === 'get') { process.stderr.write('(missing: Brain Context is not used in a NORC run)\n'); return 2; }
+    return 0;
+  }
   const projectSlug = projectSlugFromFlag(flags);
 
   try {

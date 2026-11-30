@@ -94,7 +94,10 @@ if [ "${1:-}" = "--explain" ]; then
   echo "merged privacy keys (most restrictive value across roots wins):"
   for _k in telemetry memorable_recall codex_reviews update_check; do
     gstack_config_select "$_k"
-    if [ -n "$_gstack_cfg_value" ]; then
+    if [ "$_k" = "codex_reviews" ] && [ -n "${NORC_PACKS_DIR:-}" ]; then
+      # NORC copy (CHANGES.md section 6): not from a file — a NORC run turns them off.
+      printf '  %-17s %s (a NORC run: outside reviews are off)\n' "$_k:" "$_gstack_cfg_value"
+    elif [ -n "$_gstack_cfg_value" ]; then
       printf '  %-17s %s (from %s/config.yaml)\n' "$_k:" "$_gstack_cfg_value" "$_gstack_cfg_root"
     else
       printf '  %-17s not set (default applies)\n' "$_k:"

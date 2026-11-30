@@ -137,6 +137,37 @@ set, `gstack-config set` wrote `<run folder>/.gstack-state/config.yaml`, nothing
 in the copy and nothing under `~/.gstack`. Reading the merged privacy keys from
 `$HOME/.gstack/config.yaml` is unchanged (read-only).
 
+## 6. What a NORC run never does on the machine it runs on
+
+A review of this copy as NORC delivers it (NORC's `docs/packs/reviews/scoping.md`, 2026-11-30) found that
+`--managed` did not cover the machine owner's own things, and that outside reviews were on by default. A NORC run
+is a platform's run for somebody else's project, on a machine that may be a person's own computer: so, by
+construction and not by an instruction to the agent —
+
+- **Outside reviews read as turned off.** `codex_reviews` reads `disabled` whenever `NORC_PACKS_DIR` is set,
+  whatever a config file says and even after a `set` (both twins: `gstack_config_select` in
+  `bin/gstack-state-root.sh`, `readConfigKeyWithRoot` in `lib/state-root.ts`). Every reader goes through them
+  (`gstack-config get`, the consent check of `bin/gstack-codex-probe`, `lib/outside-consent.ts`), so no runner
+  starts and nothing a person says goes to another AI service. `gstack-paths --explain` says why.
+- **No "Brain Context".** `bin/gstack-brain-cache` answers `get` as for a cache never filled (exit 2) and does
+  nothing else: it would run the machine owner's `gbrain` and print their profile and notes.
+- **`gstack-skill-start --managed`** no longer writes a lease (it exists for `gstack-upgrade`), skips the whole
+  artifacts-sync section (which read `~/.gstack-artifacts-remote.txt`, `~/.gbrain/config.json`, `~/.claude.json`,
+  ran `gbrain` and could pull or push the owner's artifacts repository) and prints `ARTIFACTS_SYNC: off`; the
+  session kind is `interactive` whatever the machine carries (`OPENCLAW_SESSION`, `GSTACK_SESSION_KIND`,
+  `GSTACK_HEADLESS`), so the skill never answers its own questions. **`gstack-skill-end --managed`** drains and
+  pushes nothing.
+- **No fall-back into the owner's own gstack**: `bin/gstack-codex-probe` logs through this copy's own program;
+  `lib/aside-render.ts` no longer looks under `~/.claude/skills/gstack` in a NORC run.
+
+Tests: `test/norc-run.test.ts` (8), and the golden of `gstack-paths --explain` for a NORC run. The same 20 test
+files around these programs give the same results on the commit before and on this one.
+
+Left as text, covered by NORC's own rules for the agent rather than by this copy: the "Brain Context" and
+outside-voice paragraphs are still in the rendered skills (their programs now answer "missing" / "turned off");
+the three plan reviews search the web without asking first; the router names skills this copy does not deliver;
+a few sentences still say `~/.gstack`, `./setup` or `/gstack-upgrade`.
+
 ## Working on this copy
 
 - Regenerate with `bun run scripts/gen-skill-docs.ts --host norc`. Nothing is

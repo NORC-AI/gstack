@@ -435,7 +435,8 @@ export function renderTmpDir(): string {
 const BROWSE_ROOTS = [
   path.resolve(import.meta.dir, '..'),                    // repo checkout: lib/ → root
   path.resolve(path.dirname(process.execPath), '../..'),  // compiled make-pdf/dist/pdf → root (repo and global install alike)
-  path.join(os.homedir(), '.claude/skills/gstack'),
+  // NORC copy (CHANGES.md section 6): never the machine owner's own gstack in a NORC run.
+  ...(process.env.NORC_PACKS_DIR ? [] : [path.join(os.homedir(), '.claude/skills/gstack')]),
 ];
 /** The daemon only reads/writes under its safe dirs; /tmp is always one of them. */
 export const SAFE_TMP_DIR = process.platform === 'win32' ? os.tmpdir() : '/tmp';

@@ -103,6 +103,10 @@ export interface ConfigKeyReading {
  * resolved root only.
  */
 export function readConfigKeyWithRoot(key: string, env: StateRootEnv = process.env, platform: NodeJS.Platform = process.platform): ConfigKeyReading {
+  // NORC copy (CHANGES.md section 6): in a NORC run nothing a person says goes
+  // to another AI service. Outside reviews read as turned off there, whatever
+  // a config file says (twin of gstack_config_select in gstack-state-root.sh).
+  if (key === 'codex_reviews' && env.NORC_PACKS_DIR) return { value: 'disabled', root: resolveStateRoot(env, platform) };
   const order = MERGED_CONFIG_KEYS[key];
   const candidates = order ? mergedStateRoots(env, platform) : [resolveStateRoot(env, platform)];
   let best: ConfigKeyReading = { value: null, root: null };

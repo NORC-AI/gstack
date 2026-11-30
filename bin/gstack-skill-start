@@ -93,6 +93,11 @@ echo "SKILL_START_PROTO: 1"
 # and running it would consume the one-shot just-upgraded marker meant for the
 # next human session (#2733 review).
 _SESSION_KIND=$("$_BIN/gstack-session-kind" 2>/dev/null || echo "interactive")
+# --managed (NORC copy, CHANGES.md section 6): a run a platform started has its
+# person answering through the platform. A marker inherited from the machine
+# (OPENCLAW_SESSION, GSTACK_SESSION_KIND, GSTACK_HEADLESS, CI) must not make
+# the skill answer its own questions.
+[ "$MANAGED" = "yes" ] && _SESSION_KIND="interactive"
 # Unknown kinds coerce to interactive (the degrade-safe default) but say so
 # (plan B1): a mixed-version fleet whose newer parent sets a kind this install
 # does not know must be loud, never silently interactive.
@@ -136,7 +141,10 @@ find "$_GH/sessions" -mmin +120 -type f -exec rm {} + 2>/dev/null || true
 # The install-scoped twin (bin/gstack-lease): what bin/gstack-upgrade reads
 # before moving a checkout other sessions share. Fail-open, but a lease the
 # held lock kept from being written is reported.
-"$_BIN/gstack-lease" touch --pid "$PARENT_PID" >/dev/null 2>&1 || {
+# --managed (NORC copy, CHANGES.md section 6): no lease. It exists for
+# bin/gstack-upgrade, which a delivered copy never runs, and it would write
+# into the checkout the copy sits in.
+[ "$MANAGED" = "yes" ] || "$_BIN/gstack-lease" touch --pid "$PARENT_PID" >/dev/null 2>&1 || {
   [ $? -eq 3 ] && echo "gstack-lease: the lease directory stayed locked by a live process; this session holds no workflow lease, so bin/gstack-upgrade cannot see it" >&2
   true
 }
@@ -360,6 +368,15 @@ echo "GSTACK_PLAN_MODE: $GSTACK_PLAN_MODE"
 # Artifacts sync (the former "Artifacts Sync (skill start)" fence, verbatim
 # modulo GSTACK_HOME + $0-relative bins).
 # ---------------------------------------------------------------------------
+# --managed (NORC copy, CHANGES.md section 6): the whole section is skipped. It
+# reads the machine owner's own files (~/.gstack-artifacts-remote.txt,
+# ~/.gbrain/config.json, ~/.claude.json), runs their gbrain and may pull or push
+# their artifacts repository: none of that belongs to a run a platform started
+# for somebody else's project.
+if [ "$MANAGED" = "yes" ]; then
+  _BRAIN_SYNC_MODE="off"; _GBRAIN_MCP_MODE="none"; _BRAIN_CONFIG_BIN="$_BIN/gstack-config"
+  echo "ARTIFACTS_SYNC: off"
+else
 if [ -f "$HOME/.gstack-artifacts-remote.txt" ]; then
   _BRAIN_REMOTE_FILE="$HOME/.gstack-artifacts-remote.txt"
 else
@@ -489,6 +506,7 @@ elif [ -d "$_GH/.git" ] && [ "$_BRAIN_SYNC_MODE" != "off" ]; then
 else
   echo "ARTIFACTS_SYNC: off"
 fi
+fi   # --managed: end of the skipped section
 
 # ---------------------------------------------------------------------------
 # Instruction-emission layer (token-reduction Phase 2). One-time onboarding
@@ -738,7 +756,7 @@ fi
 
 # BRAIN_HEALTH block: only for hosts whose render passes --brain-health
 # (gbrain/hermes) — gen-time host conditional preserved as a flag.
-if [ "$BRAIN_HEALTH" = "yes" ] && command -v gbrain >/dev/null 2>&1; then
+if [ "$BRAIN_HEALTH" = "yes" ] && [ "$MANAGED" != "yes" ] && command -v gbrain >/dev/null 2>&1; then
   _BRAIN_JSON=$(gbrain doctor --fast --json 2>/dev/null || echo '{}')
   _BRAIN_SCORE=$(echo "$_BRAIN_JSON" | grep -o '"health_score":[0-9]*' | cut -d: -f2)
   _BRAIN_FAILS=$(echo "$_BRAIN_JSON" | grep -o '"status":"fail"' | wc -l | tr -d ' ')

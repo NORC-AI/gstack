@@ -515,7 +515,7 @@ describe('gstack-paths state-root contract (W1)', () => {
         'merged privacy keys (most restrictive value across roots wins):',
         `  telemetry:        off (from ${home}/.gstack/config.yaml)`,
         '  memorable_recall: not set (default applies)',
-        '  codex_reviews:    not set (default applies)',
+        '  codex_reviews:    disabled (a NORC run: outside reviews are off)',
         '  update_check:     not set (default applies)',
         `docs: ${DOC}`,
         '',

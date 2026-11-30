@@ -126,6 +126,14 @@ gstack_legacy_root_select() {
 # resolved root only. GSTACK_TEST_LEGACY_ROOT replaces $HOME/.gstack in tests.
 gstack_config_select() {
   gstack_state_root_select
+  # NORC copy (CHANGES.md section 6): in a NORC run nothing a person says goes
+  # to another AI service. Outside reviews read as turned off there, whatever a
+  # config file says, so every reader (gstack-config get, the consent check in
+  # gstack-codex-probe, lib/outside-consent.ts) refuses before a CLI starts.
+  if [ "$1" = "codex_reviews" ] && [ -n "${NORC_PACKS_DIR:-}" ]; then
+    _gstack_cfg_value="disabled"; _gstack_cfg_root="$_gstack_sr_root"
+    return 0
+  fi
   _gstack_config_from_root "$_gstack_sr_root" "$1"
   _gstack_cfg_value="$_gstack_cfg_one"; _gstack_cfg_root=""
   [ -n "$_gstack_cfg_value" ] && _gstack_cfg_root="$_gstack_sr_root"
