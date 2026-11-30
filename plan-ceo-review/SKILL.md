@@ -385,14 +385,12 @@ Choose 2-3 good files/patterns as references and 1-2 poor ones to avoid. Report 
 
 ### Landscape Check
 
-Read ETHOS.md at the preamble's Search Before Building path. Before challenging scope, research through Aside (readiness above), one read-only request per query:
+Read ETHOS.md at the preamble's Search Before Building path. **Privacy gate:** before any search, use AskUserQuestion: "I'd like to search the web for what is known about this space. This sends generalized category terms (not your specific idea, your name or your company's) to a search engine. OK to proceed?" Options: A) Yes, search  B) Skip — keep this session private. If B: skip this check and note "Search skipped at the person's word." If A: before challenging scope, research with the WebSearch tool, generalized category terms only, one request per query:
 - "[product category] landscape {current year}"
 - "[key feature] alternatives"
 - "why [incumbent/conventional approach] [succeeds/fails]"
 
-Prompt file text (create, write and send it with the Web research runs in Aside blocks above): `[product category] landscape {current year} and [key feature] alternatives. Reply with up to 8 bullets, each with its source URL.`
-
-If the Aside check did not print `READY`, run the same queries with the WebSearch tool when the host provides it; with neither, skip this check and note: "Search unavailable — proceeding with in-distribution knowledge only."
+With no WebSearch tool, skip this check and note: "Search unavailable — proceeding with in-distribution knowledge only."
 
 Run the three-layer synthesis:
 - **[Layer 1]** What's the tried-and-true approach in this space?

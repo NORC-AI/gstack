@@ -364,9 +364,7 @@ If B: skip this phase entirely and proceed to Phase 3. Use only in-distribution 
 
 When searching, use **generalized category terms** — never the user's specific product name, proprietary concept, or stealth idea. For example, search "task management app landscape" not "SuperTodo AI-powered task killer."
 
-If the Aside check did not print `READY`, run the same searches with the WebSearch tool when the host provides it; with neither, skip this phase and note: "Search unavailable — proceeding with in-distribution knowledge only."
-
-Research through Aside (Web research runs in Aside, above), one read-only request per mode:
+Search with the WebSearch tool, one request per mode. With no WebSearch tool, skip this phase and note: "Search unavailable — proceeding with in-distribution knowledge only."
 
 **Startup mode:** search for:
 - "[problem space] startup approach {current year}"
@@ -378,9 +376,7 @@ Research through Aside (Web research runs in Aside, above), one read-only reques
 - "[thing being built] open source alternatives"
 - "best [thing category] {current year}"
 
-Prompt file text (create, write and send it with the Web research runs in Aside blocks above): `[problem space] startup approach {current year}, [problem space] common mistakes, and why [incumbent solution] works or fails. Reply with up to 8 bullets, each with its source URL.`
-
-Read the top 2-3 sources it cites. Run the three-layer synthesis:
+Read the top 2-3 sources the searches return. Run the three-layer synthesis:
 - **[Layer 1]** What does everyone already know about this space?
 - **[Layer 2]** What are the search results and current discourse saying?
 - **[Layer 3]** Given what WE learned in Phase 2A/2B — is there a reason the conventional approach is wrong?

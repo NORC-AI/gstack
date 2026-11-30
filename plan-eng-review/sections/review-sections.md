@@ -385,13 +385,12 @@ changes or write findings into the plan yet.
   files in that selected scope and any explicitly proposed new classes/services.
   Count each once, label estimates, and seek fewer moving parts. Use these counts in B.
 - **Search check:** For each new architectural pattern, infrastructure component
-   or concurrency approach, research built-ins, current practice and pitfalls
-   through Aside (entrypoint readiness), one read-only request per pattern.
-   Prompt file text (create, write and send it with the Web research runs in Aside blocks in SKILL.md):
-   `{framework} {pattern} built-in, {pattern} best practice {current year}, and {framework} {pattern} pitfalls. Reply with up to 8 bullets, each with its source URL.`
+   or concurrency approach, research built-ins, current practice and pitfalls,
+   one request per pattern, with the WebSearch tool and generalized terms only.
+   **Privacy gate:** before any search, use AskUserQuestion: "I'd like to search the web for what is known about this space. This sends generalized category terms (not your specific idea, your name or your company's) to a search engine. OK to proceed?" Options: A) Yes, search  B) Skip — keep this session private. If B: skip this check and note "Search skipped at the person's word."
+   Queries: `{framework} {pattern} built-in`, `{pattern} best practice {current year}`, `{framework} {pattern} pitfalls`.
 
-   If Aside is unavailable, use host WebSearch for these queries. With neither,
-   skip and note: "Search unavailable — proceeding with in-distribution knowledge only."
+   With no WebSearch tool, skip and note: "Search unavailable — proceeding with in-distribution knowledge only."
 
    Prefer available built-ins. Label recommendations **[Layer 1]**, **[Layer 2]**,
    **[Layer 3]** or **[EUREKA]** per Search Before Building; explain departures

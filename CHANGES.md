@@ -163,10 +163,15 @@ construction and not by an instruction to the agent —
 Tests: `test/norc-run.test.ts` (8), and the golden of `gstack-paths --explain` for a NORC run. The same 20 test
 files around these programs give the same results on the commit before and on this one.
 
+- **A question before every web search.** The CEO and eng plan reviews searched without asking (and through
+  "Aside" blocks this render no longer has). They now carry the same privacy gate as `/office-hours` — ask first,
+  generalized terms only, the session's own WebSearch tool — and `/office-hours` says its search without Aside
+  (six literal rewrites in `hosts/norc.ts`).
+
 Left as text, covered by NORC's own rules for the agent rather than by this copy: the "Brain Context" and
 outside-voice paragraphs are still in the rendered skills (their programs now answer "missing" / "turned off");
-the three plan reviews search the web without asking first; the router names skills this copy does not deliver;
-a few sentences still say `~/.gstack`, `./setup` or `/gstack-upgrade`.
+the router names skills this copy does not deliver; a few sentences still say `~/.gstack`, `./setup` or
+`/gstack-upgrade`; `/office-hours` still describes rendering its wireframe in a browser.
 
 ## Working on this copy
 

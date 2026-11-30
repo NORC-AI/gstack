@@ -56,7 +56,7 @@ After target selection, use the preamble's full decision brief, transport and co
 **Startup sequence** (after target selection):
 1. Run the Preamble command and its startup instructions (Context Recovery and the preamble's own one-time setup prompts; the Prior Learnings cross-project question waits for Step 0). Defer Operational Self-Improvement, Telemetry and Plan Status Footer to finish; format/transport rules apply throughout.
 2. Load available Brain Context before Step 0/review questions; do not repeat setup.
-3. Check web-research readiness at **Web research runs in Aside**.
+3. Web research uses the WebSearch tool, after the person's yes (the privacy gate of the search check).
 4. Run **Design Doc Check**, then **Prerequisite Skill Offer**.
 5. Continue at **Engineering review → Step 0** below: full section Read → **Review preparation** → **Scope Challenge**.
 
